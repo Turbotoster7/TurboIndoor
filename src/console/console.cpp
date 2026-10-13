@@ -6,10 +6,10 @@ using namespace ESP32Console;
 
 Console console;
 
-// static void cmdConnectWifi(const char* ssid, const char* password)
-// {
-
-// }
+static void cmdConnectWifi(const char* ssid, const char* password)
+{
+    wifi.connect(ssid, password);
+}
 
 void initConsole()
 {

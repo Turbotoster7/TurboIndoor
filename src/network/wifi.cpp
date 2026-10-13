@@ -1,5 +1,6 @@
 #include "wifi.hpp"
 #include <WiFi.h>
+#include "./device/memory.hpp"
 
 const std::string WifiDriver::getSSID()
 {
@@ -23,7 +24,7 @@ void WifiDriver::connect(const std::string& new_ssid, const std::string& new_pas
 
     ssid = new_ssid;
     password = new_password;
-
+    memory.saveWifi(new_ssid, new_password);
     WiFi.mode(WIFI_STA);
 
     WiFi.begin(ssid.c_str(), password.c_str());

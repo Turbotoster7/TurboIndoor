@@ -13,3 +13,5 @@ class MemoryDriver
         std::string getWifiSSID();
         std::string getWifiPassword();
 };
+
+extern MemoryDriver memory;
