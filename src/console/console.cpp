@@ -1,6 +1,8 @@
 #include "console.hpp"
 #include "../network/wifi.hpp"
 #include "../device/memory.hpp"
+#include "ESP32Console/Console.h"
+#include <cstdio>
 
 
 using namespace ESP32Console;
@@ -30,11 +32,33 @@ static int cmdConnectWifi(int argc, char** argv)
     return 0;
 }
 
+static void cmdWifiStatus(int argc, char** argv)
+{
+    printf("Status Wi-Fi: ");
+
+    if (wifi.testConnection()) {
+        printf("POŁĄCZONO\n");
+    } else {
+        printf("ROZŁĄCZONO\n");
+    }
+
+    auto ssid = wifi.getSSID();
+    auto password = wifi.getPassword();
+    printf("Zapisane SSID: %s\n", ssid.c_str());
+    printf("Zapisane haslo: %s\n", password.c_str());
+}
+
+// static void cmdSearchNetworks(int argc, const char** argv)
+// {
+
+// }
+
 void initConsole()
 {
     console.setPrompt("Console> ");
     console.begin(115200);
     console.registerSystemCommands();
     console.registerNetworkCommands();
-    console.registerCommand(ConsoleCommand("wifi", &cmdConnectWifi, "Connect to WiFi network and save credentials", "<ssid> [password]"));
+    console.registerCommand(ConsoleCommand("/wifi-connect", &cmdConnectWifi, "Connect to WiFi network and save credentials", "<ssid> [password]"));
+    // console.registerCommand(ConsoleCommand("/wifi-status", &cmdWifiStatus, "Checks the wifi status"));
 }

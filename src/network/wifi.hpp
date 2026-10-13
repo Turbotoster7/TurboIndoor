@@ -16,6 +16,7 @@ class WifiDriver
         bool testConnection() const;
 
         bool connect(const std::string& new_ssid, const std::string& new_password);
+        // soon std::vector<std::string> wifiScan();
 
 };
 
