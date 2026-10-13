@@ -11,11 +11,11 @@ class WifiDriver
 
     public:
         // void serchConnected();
-        const std::string getSSID();
-        const std::string  getPassword();
-        const bool testConnection();
+        std::string getSSID() const;
+        std::string getPassword() const;
+        bool testConnection() const;
 
-        void connect(const std::string& new_ssid, const std::string& new_password);
+        bool connect(const std::string& new_ssid, const std::string& new_password);
 
 };
 

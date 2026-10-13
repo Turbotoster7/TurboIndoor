@@ -1,32 +1,33 @@
 #include "wifi.hpp"
 #include <WiFi.h>
-#include "./device/memory.hpp"
 
-const std::string WifiDriver::getSSID()
+WifiDriver wifi;
+
+std::string WifiDriver::getSSID() const
 {
     return ssid;
 }
 
-const std::string WifiDriver::getPassword()
+std::string WifiDriver::getPassword() const
 {
     return password;
 }
 
-const bool WifiDriver::testConnection()
+bool WifiDriver::testConnection() const
 {
     return WiFi.isConnected();
 }
 
-void WifiDriver::connect(const std::string& new_ssid, const std::string& new_password)
+bool WifiDriver::connect(const std::string& new_ssid, const std::string& new_password)
 {
-    if (new_ssid.empty() || new_password.empty()) return;
-        if (new_ssid == ssid && new_password == password) return;
+    if (new_ssid.empty()) return false;
 
     ssid = new_ssid;
     password = new_password;
-    memory.saveWifi(new_ssid, new_password);
+    WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
-
-    WiFi.begin(ssid.c_str(), password.c_str());
     WiFi.setAutoReconnect(true);
+    WiFi.begin(ssid.c_str(), password.c_str());
+
+    return WiFi.waitForConnectResult(10000) == WL_CONNECTED;
 }

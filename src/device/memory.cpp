@@ -1,4 +1,7 @@
 #include "memory.hpp"
+#include <string>
+
+MemoryDriver memory;
 
 void MemoryDriver::saveWifi(const std::string& ssid, const std::string& password)
 {
@@ -14,4 +17,12 @@ std::string MemoryDriver::getWifiSSID()
     String arduino_ssid = preferences.getString("ssid", "");
     preferences.end();
     return std::string(arduino_ssid.c_str());
+}
+
+std::string MemoryDriver::getWifiPassword()
+{
+    preferences.begin(wifipref, true);
+    String arduino_pass = preferences.getString("password", "");
+    preferences.end();
+    return std::string(arduino_pass.c_str());
 }
