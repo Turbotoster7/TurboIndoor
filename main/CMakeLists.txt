@@ -1,0 +1,21 @@
+idf_component_register(
+    SRCS
+        "main.cpp"
+        "console/console.cpp"
+        "console/system_commands.cpp"
+        "console/network_commands.cpp"
+        "network/wifi.cpp"
+        "device/memory.cpp"
+    INCLUDE_DIRS "."
+    PRIV_REQUIRES
+        console
+        esp_app_format
+        esp_driver_uart
+        esp_event
+        esp_netif
+        esp_timer
+        esp_wifi
+        lwip
+        nvs_flash
+        spi_flash
+)

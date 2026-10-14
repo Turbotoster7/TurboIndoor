@@ -1,4 +1,5 @@
 CompileFlags:
+  CompilationDatabase: build
   Add:
     - -nostdlibinc
   Remove:
@@ -8,3 +9,5 @@ CompileFlags:
     - -mfix-esp32-psram-cache-strategy=*
     - -fstrict-volatile-bitfields
     - -fno-tree-switch-conversion
+    - -fno-shrink-wrap
+    - -fzero-init-padding-bits=*
