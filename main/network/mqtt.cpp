@@ -32,7 +32,7 @@ esp_err_t MqttHandler::start()
 
 bool MqttHandler::isConnected() { return connected;}
 
-void MqttHandler::handleData(const esp_mqtt_event_handle_t& event)
+std::string MqttHandler::handleData(const esp_mqtt_event_handle_t& event)
 {
     ESP_RETURN_VOID_ON_FALSE(event->event_id == MQTT_EVENT_DATA, TAG, "wrong handler format");
     esp_err_t MqttHandler::handleData(esp_mqtt_event_handle_t event);
@@ -41,7 +41,7 @@ void MqttHandler::handleData(const esp_mqtt_event_handle_t& event)
     std::string payload(event->data, event->data_len);
     ESP_LOGI(TAG, "mqtt command from: %s, payload: %s", topic.c_str(), payload.c_str());
     // handleCommand(topic, payload);
-    return;
+    return payload;
 }
 
 esp_err_t MqttHandler::mqttPublish(const std::string& data, int qos, bool retain)
