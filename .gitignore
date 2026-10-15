@@ -10,3 +10,4 @@ managed_components/
 # Leftovers from PlatformIO
 .pio
 compile_commands.json
+main/network/broker.hpp

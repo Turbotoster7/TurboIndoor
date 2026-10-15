@@ -3,6 +3,7 @@
 #include "esp_log.h"
 #include "./console/console.hpp"
 #include "./network/wifi.hpp"
+#include "./network/mqtt.hpp"
 #include "./device/memory.hpp"
 
 extern "C" void app_main(void)
@@ -18,4 +19,8 @@ extern "C" void app_main(void)
     std::string ssid = memory.getWifiSSID();
     std::string password = memory.getWifiPassword();
     wifi.connect(ssid, password);
+    if (mqtt.init() == ESP_OK)
+    {
+        mqtt.start();
+    }
 }

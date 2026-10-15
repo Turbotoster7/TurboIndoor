@@ -4,6 +4,8 @@
 #include <cstdio>
 #include "esp_err.h"
 #include "esp_wifi.h"
+#include "../network/mqtt.hpp"
+#include "../network/broker.hpp"
 
 
 static int cmdConnectWifi(int argc, char** argv)
@@ -97,6 +99,31 @@ static int cmdSearchNetworks(int argc, char** argv)
     return 0;
 }
 
+static int cmdMqttStatus(int argc, char** argv)
+{
+    if (mqtt.isConnected()) printf("MQTT connected: %s, topic %s\n", brokerURL, topic);
+    else printf("MQTT not connected\n");
+    return 0;
+}
+
+static int cmdMqttReconnect(int argc, char** argv)
+{
+    esp_err_t err = mqtt.tryReconnect();
+    if (err == ESP_OK)
+    {
+        printf("Reconnect requested, watch the log for 'connected to broker'\n");
+        return 0;
+    }
+    if (err == ESP_FAIL)
+    {
+        printf("Client is not waiting for reconnect (already connected or not started)\n");
+        return 1;
+    }
+    printf("Reconnect failed: %s\n", esp_err_to_name(err));
+    return 1;
+}
+
+
 void registerCommand(const char* name, esp_console_cmd_func_t func, const char* help, const char* hint, void* argtable)
 {
     esp_console_cmd_t cmd = {};
@@ -131,9 +158,13 @@ void initConsole()
     // "help" is registered by the REPL itself
     registerSystemCommands();
     registerNetworkCommands();
+    // my network
     registerCommand("/wifi-connect", &cmdConnectWifi, "Connect to WiFi network and save credentials", "<ssid> [password]");
     registerCommand("/wifi-status", &cmdWifiStatus, "Checks the wifi status");
     registerCommand("/wifi-scan", &cmdSearchNetworks, "Scans for nearby WiFi networks");
+    // mqtt
+    registerCommand("/mqtt-status", &cmdMqttStatus, "checks the status of the mqtt connection.");
+    registerCommand("/mqtt-reconnect", &cmdMqttReconnect, "Force mqtt to reconnect" );
 
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
 }

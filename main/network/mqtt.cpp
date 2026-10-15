@@ -7,18 +7,22 @@
 #include <string>
 #include <string.h>
 
+MqttHandler mqtt;
 
-void MqttHandler::init()
+esp_err_t MqttHandler::init()
 {
-    if (client != nullptr) { ESP_RETURN_ON_ERROR(esp_mqtt_client_stop(client), TAG, "stop failed"); }
+    ESP_RETURN_ON_FALSE(brokerURL[0] != '\0', ESP_ERR_INVALID_STATE, TAG, "brokerURL is empty, fill it in broker.hpp");
+
+    if (client != nullptr) { ESP_RETURN_ON_ERROR(esp_mqtt_client_destroy(client), TAG, "destroy failed"); }
     config.broker.address.uri = brokerURL;
+    config.broker.address.port = port; // used only when brokerURL has no port
     config.credentials.username = brokerUser;
     config.credentials.authentication.password = brokerPass;
 
     client = esp_mqtt_client_init(&config);
-    ESP_RETURN_ON_FALSE(config, ESP_ERR_NO_MEM, TAG, "mqtt init failed");
+    ESP_RETURN_ON_FALSE(client, ESP_ERR_NO_MEM, TAG, "mqtt init failed");
     ESP_RETURN_ON_ERROR(
-        esp_mqtt_client_register_event(client, MQTT_EVENT_ANY, &MqttDriver::onEvent, this),
+        esp_mqtt_client_register_event(client, MQTT_EVENT_ANY, &MqttHandler::onEvent, this),
         TAG, "Registering MQTT event handler failed");
     return ESP_OK;
 }
@@ -32,14 +36,11 @@ esp_err_t MqttHandler::start()
 
 bool MqttHandler::isConnected() { return connected;}
 
-std::string MqttHandler::handleData(const esp_mqtt_event_handle_t& event)
+std::string MqttHandler::handleData(esp_mqtt_event_handle_t event)
 {
-    ESP_RETURN_VOID_ON_FALSE(event->event_id == MQTT_EVENT_DATA, TAG, "wrong handler format");
-    esp_err_t MqttHandler::handleData(esp_mqtt_event_handle_t event);
-
-    std::string topic(event->topic, event->topic_len);
+    std::string fromTopic(event->topic, event->topic_len);
     std::string payload(event->data, event->data_len);
-    ESP_LOGI(TAG, "mqtt command from: %s, payload: %s", topic.c_str(), payload.c_str());
+    ESP_LOGI(TAG, "mqtt command from: %s, payload: %s", fromTopic.c_str(), payload.c_str());
     // handleCommand(topic, payload);
     return payload;
 }
@@ -47,24 +48,30 @@ std::string MqttHandler::handleData(const esp_mqtt_event_handle_t& event)
 esp_err_t MqttHandler::mqttPublish(const std::string& data, int qos, bool retain)
 {
     ESP_RETURN_ON_FALSE(connected, ESP_ERR_INVALID_STATE, TAG, "Not connected to broker");
-    ESP_RETURN_ON_FALSE(data != nullptr, , TAG, "empty message");
-    int msgid = esp_mqtt_client_publish(client, topic, data, data.size(),  qos, retain ? 1 : 0);
-    ESP_RETURN_ON_FALSE(msgId >= 0, ESP_FAIL, TAG, "Publish to %s failed", topic);
+    ESP_RETURN_ON_FALSE(!data.empty(), ESP_ERR_INVALID_ARG, TAG, "empty message");
+    int msgId = esp_mqtt_client_publish(client, pubtopic, data.c_str(), data.size(),  qos, retain ? 1 : 0);
+    ESP_RETURN_ON_FALSE(msgId >= 0, ESP_FAIL, TAG, "Publish to %s failed", pubtopic);
     return ESP_OK;
+}
+
+esp_err_t MqttHandler::tryReconnect()
+{
+    ESP_RETURN_ON_FALSE(client, ESP_ERR_INVALID_STATE, TAG, "Client not initialized");
+    return esp_mqtt_client_reconnect(client);
 }
 
 
 void MqttHandler::onEvent(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     auto *self = static_cast<MqttHandler *>(arg);
-    auto *event = static_cast<esp_mqtt_event_handle_t>(data);
+    auto event = static_cast<esp_mqtt_event_handle_t>(data);
 
     switch (static_cast<esp_mqtt_event_id_t>(id)) {
         case MQTT_EVENT_CONNECTED:
         {
             self->connected = true;
-            ELS_LOGI(TAG, "connected to broker");
-            esp_mqtt_client_subscribe(self->client, topic, 1);
+            ESP_LOGI(TAG, "connected to broker");
+            if (topic[0] != '\0') esp_mqtt_client_subscribe(self->client, topic, 1);
             // you can add here your own topics
             break;
         }
@@ -75,7 +82,7 @@ void MqttHandler::onEvent(void *arg, esp_event_base_t base, int32_t id, void *da
         }
         case MQTT_EVENT_ERROR:
         {
-            ESP_LOGI(TAG, "mqtt error");
+            ESP_LOGE(TAG, "mqtt error");
             break;
         }
         case MQTT_EVENT_DISCONNECTED:
@@ -86,12 +93,12 @@ void MqttHandler::onEvent(void *arg, esp_event_base_t base, int32_t id, void *da
         }
         case MQTT_EVENT_PUBLISHED:
         {
-            ESP_LOGI(TAG, "opublikowano na topic %s", topic);
+            ESP_LOGI(TAG, "opublikowano na topic %s", pubtopic);
             break;
         }
         case MQTT_EVENT_DATA:
         {
-            // self->handleData(event);
+            self->handleData(event); // for now only logs what came in
             break;
         }
 

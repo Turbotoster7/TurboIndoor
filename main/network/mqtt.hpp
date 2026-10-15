@@ -1,3 +1,4 @@
+#pragma once
 #include "esp_err.h"
 #include "mqtt_client.h"
 #include <atomic>
@@ -11,16 +12,15 @@ class MqttHandler
 
         esp_mqtt_client_config_t config{};
         static constexpr const char *TAG = "[MQTT]";
-        esp_mqtt_client_handle_t client = nullptr;
-        // void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
+        static void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
+        std::string handleData(esp_mqtt_event_handle_t event);
 
     public:
         esp_err_t init();
         esp_err_t start();
         bool isConnected();
-        std::string handleData(const esp_mqtt_event_handle_t& event);
         esp_err_t mqttPublish(const std::string& data, int qos, bool retain);
-        void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
+        esp_err_t tryReconnect();
 };
 
 extern MqttHandler mqtt;
