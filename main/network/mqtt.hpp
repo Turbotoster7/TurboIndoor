@@ -1,5 +1,7 @@
+#include "esp_err.h"
 #include "mqtt_client.h"
 #include <atomic>
+#include <string>
 
 
 class MqttHandler
@@ -16,7 +18,9 @@ class MqttHandler
         esp_err_t init();
         esp_err_t start();
         bool isConnected();
-        // void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
+        void handleData(const esp_mqtt_event_handle_t& event);
+        esp_err_t mqttPublish(const std::string& data, int qos, bool retain);
+        void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
 };
 
 extern MqttHandler mqtt;
