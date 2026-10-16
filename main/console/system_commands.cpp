@@ -32,57 +32,69 @@ static const char* resetReasonToString(esp_reset_reason_t reason)
     }
 }
 
-static int cmdSysinfo(int argc, char** argv)
+static int cmdSysinfo(int argc, char** argv, std::string& reply)
 {
     const esp_app_desc_t* app = esp_app_get_description();
-    printf("Project: %s %s\n", app->project_name, app->version);
-    printf("ESP-IDF version: %s\n", esp_get_idf_version());
-    printf("Compiled: %s %s\n", app->date, app->time);
+    appendf(reply, "Project: %s %s\n", app->project_name, app->version);
+    appendf(reply, "ESP-IDF version: %s\n", esp_get_idf_version());
+    appendf(reply, "Compiled: %s %s\n", app->date, app->time);
 
     esp_chip_info_t info;
     esp_chip_info(&info);
-    printf("\nChip info:\n");
-    printf("\tModel: %s\n", CONFIG_IDF_TARGET);
-    printf("\tRevision: v%d.%d\n", info.revision / 100, info.revision % 100);
-    printf("\tCores: %d\n", info.cores);
-    printf("\tClock: %" PRIu32 " MHz\n", esp_rom_get_cpu_ticks_per_us());
-    printf("\tFeatures:%s%s%s%s%s\n",
-           info.features & CHIP_FEATURE_WIFI_BGN ? " 802.11bgn" : "",
-           info.features & CHIP_FEATURE_BLE ? " BLE" : "",
-           info.features & CHIP_FEATURE_BT ? " BT" : "",
-           info.features & CHIP_FEATURE_EMB_FLASH ? " Embedded-Flash" : " External-Flash",
-           info.features & CHIP_FEATURE_EMB_PSRAM ? " Embedded-PSRAM" : "");
+    reply += "\nChip info:\n";
+    appendf(reply, "\tModel: %s\n", CONFIG_IDF_TARGET);
+    appendf(reply, "\tRevision: v%d.%d\n", info.revision / 100, info.revision % 100);
+    appendf(reply, "\tCores: %d\n", info.cores);
+    appendf(reply, "\tClock: %" PRIu32 " MHz\n", esp_rom_get_cpu_ticks_per_us());
+    appendf(reply, "\tFeatures:%s%s%s%s%s\n",
+            info.features & CHIP_FEATURE_WIFI_BGN ? " 802.11bgn" : "",
+            info.features & CHIP_FEATURE_BLE ? " BLE" : "",
+            info.features & CHIP_FEATURE_BT ? " BT" : "",
+            info.features & CHIP_FEATURE_EMB_FLASH ? " Embedded-Flash" : " External-Flash",
+            info.features & CHIP_FEATURE_EMB_PSRAM ? " Embedded-PSRAM" : "");
 
     uint8_t mac[6];
     esp_efuse_mac_get_default(mac);
-    printf("EFuse MAC: " MACSTR "\n", MAC2STR(mac));
+    appendf(reply, "EFuse MAC: " MACSTR "\n", MAC2STR(mac));
 
     uint32_t flash_size = 0;
     esp_flash_get_size(nullptr, &flash_size);
-    printf("Flash size: %" PRIu32 " MB\n", flash_size / (1024 * 1024));
-    printf("PSRAM size: %u MB\n", heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / (1024 * 1024));
+    appendf(reply, "Flash size: %" PRIu32 " MB\n", flash_size / (1024 * 1024));
+    appendf(reply, "PSRAM size: %u MB\n", heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / (1024 * 1024));
 
-    printf("\nReset reason: %s\n", resetReasonToString(esp_reset_reason()));
-    printf("Uptime: %lld s\n", esp_timer_get_time() / 1000000);
+    appendf(reply, "\nReset reason: %s\n", resetReasonToString(esp_reset_reason()));
+    appendf(reply, "Uptime: %lld s", esp_timer_get_time() / 1000000);
     return 0;
 }
 
-static int cmdRestart(int argc, char** argv)
+static void restartNow(void* arg)
 {
-    printf("Restarting...\n");
-    fflush(stdout);
     esp_restart();
+}
+
+static int cmdRestart(int argc, char** argv, std::string& reply)
+{
+    esp_timer_create_args_t timer_args = {};
+    timer_args.callback = &restartNow;
+    timer_args.name = "restart";
+    esp_timer_handle_t timer;
+    if (esp_timer_create(&timer_args, &timer) != ESP_OK || esp_timer_start_once(timer, 1000 * 1000) != ESP_OK)
+    {
+        reply = "Could not schedule the restart";
+        return 1;
+    }
+    reply = "Restarting in 1 s...";
     return 0;
 }
 
-static int cmdMeminfo(int argc, char** argv)
+static int cmdMeminfo(int argc, char** argv, std::string& reply)
 {
     size_t free = heap_caps_get_free_size(MALLOC_CAP_DEFAULT) / 1024;
     size_t total = heap_caps_get_total_size(MALLOC_CAP_DEFAULT) / 1024;
     size_t min = heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT) / 1024;
 
-    printf("Heap: %u KB free, %u KB used, (%u KB total)\n", free, total - free, total);
-    printf("Minimum free heap size during uptime was: %u KB\n", min);
+    appendf(reply, "Heap: %u KB free, %u KB used, (%u KB total)\n", free, total - free, total);
+    appendf(reply, "Minimum free heap size during uptime was: %u KB", min);
     return 0;
 }
 
@@ -93,11 +105,15 @@ static struct
     struct arg_end* end; // "struct" needed, arg_end is also a function
 } dateArgs;
 
-static int cmdDate(int argc, char** argv)
+static int cmdDate(int argc, char** argv, std::string& reply)
 {
     if (arg_parse(argc, argv, reinterpret_cast<void**>(&dateArgs)) != 0)
     {
-        arg_print_errors(stderr, dateArgs.end, argv[0]);
+        // Same as arg_print_errors(), but into a string instead of stderr
+        arg_dstr_t errors = arg_dstr_create();
+        arg_print_errors_ds(errors, dateArgs.end, argv[0]);
+        reply = arg_dstr_cstr(errors);
+        arg_dstr_destroy(errors);
         return 1;
     }
 
@@ -109,7 +125,7 @@ static int cmdDate(int argc, char** argv)
         tm t = {};
         if (!strptime(dateArgs.set->sval[0], "%Y-%m-%d %H:%M:%S", &t))
         {
-            fprintf(stderr, "Expected datetime in format 'YYYY-MM-DD HH:MM:SS' (e.g. date -s \"2026-10-14 22:47:00\")\n");
+            reply = "Expected datetime in format 'YYYY-MM-DD HH:MM:SS' (e.g. date -s \"2026-10-14 22:47:00\")";
             return 1;
         }
 
@@ -117,13 +133,13 @@ static int cmdDate(int argc, char** argv)
         tv.tv_sec = mktime(&t);
         if (settimeofday(&tv, nullptr) != 0)
         {
-            fprintf(stderr, "Could not set system time\n");
+            reply = "Could not set system time";
             return 1;
         }
 
         time_t now = time(nullptr);
         strftime(buffer, sizeof(buffer), "%a %b %e %H:%M:%S %Z %Y", localtime(&now));
-        printf("Time set: %s\n", buffer);
+        appendf(reply, "Time set: %s", buffer);
         return 0;
     }
 
@@ -133,7 +149,7 @@ static int cmdDate(int argc, char** argv)
         format = dateArgs.format->sval[0];
         if (format[0] != '+')
         {
-            fprintf(stderr, "Format string must start with an +!\n");
+            reply = "Format string must start with an +!";
             return 1;
         }
         format++;
@@ -141,12 +157,14 @@ static int cmdDate(int argc, char** argv)
 
     time_t now = time(nullptr);
     strftime(buffer, sizeof(buffer), format, localtime(&now));
-    printf("%s\n", buffer);
+    reply = buffer;
     return 0;
 }
 
-static int cmdClear(int argc, char** argv)
+static int cmdClear(int argc, char** argv, std::string& reply)
 {
+    // ANSI codes only mean something to a terminal, so this goes straight to the console
+    // and leaves the reply empty (over MQTT the command does nothing useful)
     printf("\033[2J\033[H");
     return 0;
 }

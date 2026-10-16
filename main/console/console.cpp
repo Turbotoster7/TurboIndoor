@@ -2,17 +2,31 @@
 #include "../network/wifi.hpp"
 #include "../device/memory.hpp"
 #include <cstdio>
+#include <string>
 #include "esp_err.h"
 #include "esp_wifi.h"
 #include "../network/mqtt.hpp"
 #include "../network/broker.hpp"
+#include <map>
 
 
-static int cmdConnectWifi(int argc, char** argv)
+static std::map<std::string, CommandFunc> s_remoteCommands;
+
+static int runFromConsole(void* context, int argc, char** argv)
+{
+    CommandFunc func = *static_cast<CommandFunc*>(context);
+    std::string reply;
+    int ret = func(argc, argv, reply);
+    if (!reply.empty()) printf("%s\n", reply.c_str());
+    return ret;
+}
+
+static int cmdConnectWifi(int argc, char** argv, std::string& reply)
 {
     if (argc < 2 || argc > 3)
     {
-        printf("Usage: /wifi-connect <ssid> [password]\n");
+        reply = "Usage: /wifi-connect <ssid> [password]\n";
+        printf("[commands] %s \n", reply.c_str());
         return 1;
     }
 
@@ -22,29 +36,33 @@ static int cmdConnectWifi(int argc, char** argv)
     printf("Connecting to %s...\n", ssid);
     if (!wifi.connect(ssid, password))
     {
-        printf("Connection failed\n");
+        reply = "Connection failed\n";
         return 1;
     }
 
     memory.saveWifi(ssid, password);
-    printf("Connected, credentials saved\n");
+    reply = "Connected, credentials saved\n";
+    ;
     return 0;
 }
 
-static int cmdWifiStatus(int argc, char** argv)
+static int cmdWifiStatus(int argc, char** argv, std::string& reply)
 {
     printf("Status Wi-Fi: ");
 
     if (wifi.testConnection()) {
-        printf("POŁĄCZONO\n");
+        reply = "CONNECTED \n";
+        ;
+
     } else {
-        printf("ROZŁĄCZONO\n");
+        reply = "DISCONNECTED \n";
+
     }
 
     auto ssid = wifi.getSSID();
     auto password = wifi.getPassword();
-    printf("Zapisane SSID: %s\n", ssid.c_str());
-    printf("Zapisane haslo: %s\n", password.c_str());
+    reply += "SSID:" + ssid;
+    printf("command = /wifi-status reply: \n %s Password: %s \n", reply.c_str(), password.c_str());
     return 0;
 }
 
@@ -64,7 +82,7 @@ static const char* authModeToString(wifi_auth_mode_t mode)
     }
 }
 
-static int cmdSearchNetworks(int argc, char** argv)
+static int cmdSearchNetworks(int argc, char** argv, std::string& reply)
 {
     printf("Scanning...\n");
 
@@ -75,62 +93,73 @@ static int cmdSearchNetworks(int argc, char** argv)
     }
     if (err == ESP_ERR_WIFI_STATE)
     {
-        printf("Wi-Fi is busy connecting, try again in a moment\n");
+        // remote command never here
+        reply = "Wi-Fi is busy connecting, try again in a moment\n";
         return 1;
     }
     if (err != ESP_OK)
     {
-        printf("Scan failed: %s\n", esp_err_to_name(err));
+        reply = "Scan failed: " + std::string(esp_err_to_name(err));
+
         return 1;
     }
 
     const auto& networks = wifi.getScanResults();
     if (networks.empty())
     {
-        printf("No networks found\n");
+        reply = "No networks found\n";
+         ;
         return 0;
     }
-
-    printf("%-32s  %5s  %3s  %s\n", "SSID", "RSSI", "CH", "AUTH");
+    appendf(reply, "%-32s  %5s  %3s  %s\n", "SSID", "RSSI", "CH", "AUTH");
     for (const auto& ap : networks)
     {
-        printf("%-32s  %5d  %3u  %s\n", reinterpret_cast<const char*>(ap.ssid), ap.rssi, ap.primary, authModeToString(ap.authmode));
+        appendf(reply, "%-32s  %5d  %3u  %s\n", reinterpret_cast<const char*>(ap.ssid), ap.rssi, ap.primary, authModeToString(ap.authmode));
     }
     return 0;
 }
 
-static int cmdMqttStatus(int argc, char** argv)
+static int cmdMqttStatus(int argc, char** argv, std::string& reply)
 {
-    if (mqtt.isConnected()) printf("MQTT connected: %s, topic %s\n", brokerURL, topic);
-    else printf("MQTT not connected\n");
+    if (mqtt.isConnected()){  reply = "MQTT connected: " + std::string(brokerURL) +
+                            " on topic: " + std::string(pubtopic) + " subs: " + topic;
+                        }
+
+
+    else { reply = "MQTT not connected";}
     return 0;
 }
 
-static int cmdMqttReconnect(int argc, char** argv)
+static int cmdMqttReconnect(int argc, char** argv, std::string& reply)
 {
     esp_err_t err = mqtt.tryReconnect();
     if (err == ESP_OK)
     {
-        printf("Reconnect requested, watch the log for 'connected to broker'\n");
+
+        reply = "Reconnect requested, watch the log for 'connected to broker";
         return 0;
     }
     if (err == ESP_FAIL)
     {
-        printf("Client is not waiting for reconnect (already connected or not started)\n");
+        reply = "Client is not waiting for reconnect (already connected or not started)\n";
         return 1;
     }
-    printf("Reconnect failed: %s\n", esp_err_to_name(err));
+    reply = "Reconnect failed: " + std::string(esp_err_to_name(err));
     return 1;
 }
 
 
-void registerCommand(const char* name, esp_console_cmd_func_t func, const char* help, const char* hint, void* argtable)
+void registerCommand(const char* name, CommandFunc func, const char* help, const char* hint, void* argtable)
 {
+    CommandFunc& stored = s_remoteCommands[name];
+    stored = func;
+
     esp_console_cmd_t cmd = {};
     cmd.command = name;
     cmd.help = help;
     cmd.hint = hint;
-    cmd.func = func;
+    cmd.func_w_context = &runFromConsole;
+    cmd.context = &stored;
     cmd.argtable = argtable;
     ESP_ERROR_CHECK(esp_console_cmd_register(&cmd));
 }

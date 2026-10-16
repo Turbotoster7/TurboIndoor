@@ -1,8 +1,6 @@
 #include "console.hpp"
 #include <cinttypes>
 #include <cstdio>
-#include <fcntl.h>
-#include <unistd.h>
 #include "argtable3/argtable3.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
@@ -32,8 +30,16 @@ static struct
     struct arg_end* end; // "struct" needed, arg_end is also a function
 } pingArgs;
 
+// Passed to the ping callbacks through cb_args
+struct PingContext
+{
+    SemaphoreHandle_t done;
+    std::string* reply; // the ping task appends here, cmdPing reads it only after "done"
+};
+
 static void onPingSuccess(esp_ping_handle_t hdl, void* args)
 {
+    auto* ctx = static_cast<PingContext*>(args);
     uint8_t ttl;
     uint16_t seqno;
     uint32_t elapsed_time, recv_len;
@@ -43,34 +49,45 @@ static void onPingSuccess(esp_ping_handle_t hdl, void* args)
     esp_ping_get_profile(hdl, ESP_PING_PROF_IPADDR, &target_addr, sizeof(target_addr));
     esp_ping_get_profile(hdl, ESP_PING_PROF_SIZE, &recv_len, sizeof(recv_len));
     esp_ping_get_profile(hdl, ESP_PING_PROF_TIMEGAP, &elapsed_time, sizeof(elapsed_time));
-    printf("%" PRIu32 " bytes from %s icmp_seq=%u ttl=%u time=%" PRIu32 " ms\n",
-           recv_len, ipaddr_ntoa(&target_addr), seqno, ttl, elapsed_time);
+    appendf(*ctx->reply, "%" PRIu32 " bytes from %s icmp_seq=%u ttl=%u time=%" PRIu32 " ms\n",
+            recv_len, ipaddr_ntoa(&target_addr), seqno, ttl, elapsed_time);
 }
 
 static void onPingTimeout(esp_ping_handle_t hdl, void* args)
 {
+    auto* ctx = static_cast<PingContext*>(args);
     uint16_t seqno;
     ip_addr_t target_addr;
     esp_ping_get_profile(hdl, ESP_PING_PROF_SEQNO, &seqno, sizeof(seqno));
     esp_ping_get_profile(hdl, ESP_PING_PROF_IPADDR, &target_addr, sizeof(target_addr));
-    printf("From %s icmp_seq=%u timeout\n", ipaddr_ntoa(&target_addr), seqno);
+    appendf(*ctx->reply, "From %s icmp_seq=%u timeout\n", ipaddr_ntoa(&target_addr), seqno);
 }
 
 static void onPingEnd(esp_ping_handle_t hdl, void* args)
 {
-    xSemaphoreGive(static_cast<SemaphoreHandle_t>(args));
+    xSemaphoreGive(static_cast<PingContext*>(args)->done);
 }
 
-static int cmdPing(int argc, char** argv)
+static int cmdPing(int argc, char** argv, std::string& reply)
 {
     if (arg_parse(argc, argv, reinterpret_cast<void**>(&pingArgs)) != 0)
     {
-        arg_print_errors(stderr, pingArgs.end, argv[0]);
+        // Same as arg_print_errors(), but into a string instead of stderr
+        arg_dstr_t errors = arg_dstr_create();
+        arg_print_errors_ds(errors, pingArgs.end, argv[0]);
+        reply = arg_dstr_cstr(errors);
+        arg_dstr_destroy(errors);
         return 1;
     }
 
     const char* hostname = pingArgs.host->sval[0];
-    uint32_t count = pingArgs.count->count > 0 ? pingArgs.count->ival[0] : 5;
+    int count = pingArgs.count->count > 0 ? pingArgs.count->ival[0] : 5;
+    // The reply is sent only when the command ends, so an infinite ping would never answer
+    if (count < 1 || count > 20)
+    {
+        reply = "Count must be between 1 and 20";
+        return 1;
+    }
 
     addrinfo hint = {};
     hint.ai_family = AF_INET;
@@ -78,7 +95,7 @@ static int cmdPing(int argc, char** argv)
     int result = getaddrinfo(hostname, nullptr, &hint, &res);
     if (result != 0 || !res)
     {
-        fprintf(stderr, "Could not resolve hostname! (getaddrinfo returned %d)\n", result);
+        appendf(reply, "Could not resolve hostname! (getaddrinfo returned %d)", result);
         return 1;
     }
 
@@ -87,47 +104,37 @@ static int cmdPing(int argc, char** argv)
     inet_addr_to_ip4addr(ip_2_ip4(&target_addr), &addr4);
     freeaddrinfo(res);
 
-    SemaphoreHandle_t done = xSemaphoreCreateBinary();
-    if (!done)
+    PingContext ctx = {};
+    ctx.done = xSemaphoreCreateBinary();
+    ctx.reply = &reply;
+    if (!ctx.done)
     {
+        reply = "Out of memory";
         return 1;
     }
 
     esp_ping_config_t config = ESP_PING_DEFAULT_CONFIG();
     config.target_addr = target_addr;
-    config.count = count; // 0 means infinite
+    config.count = count;
     config.task_stack_size = 4096;
 
     esp_ping_callbacks_t cbs = {};
     cbs.on_ping_success = onPingSuccess;
     cbs.on_ping_timeout = onPingTimeout;
     cbs.on_ping_end = onPingEnd;
-    cbs.cb_args = done;
+    cbs.cb_args = &ctx;
 
     esp_ping_handle_t ping;
     if (esp_ping_new_session(&config, &cbs, &ping) != ESP_OK)
     {
-        fprintf(stderr, "Could not create ping session\n");
-        vSemaphoreDelete(done);
+        reply = "Could not create ping session";
+        vSemaphoreDelete(ctx.done);
         return 1;
     }
+    appendf(reply, "PING %s (%s)\n", hostname, ipaddr_ntoa(&target_addr));
     esp_ping_start(ping);
-
-    // Make stdin non blocking so Ctrl+C / Ctrl+D can abort while we wait for the session to end
-    int flags = fcntl(fileno(stdin), F_GETFL, 0);
-    fcntl(fileno(stdin), F_SETFL, flags | O_NONBLOCK);
-    while (xSemaphoreTake(done, pdMS_TO_TICKS(50)) != pdTRUE)
-    {
-        char c;
-        if (read(fileno(stdin), &c, 1) == 1 && (c == 3 || c == 4))
-        {
-            esp_ping_stop(ping);
-            xSemaphoreTake(done, portMAX_DELAY); // on_ping_end still fires after stop
-            break;
-        }
-    }
-    // Restore flags, otherwise linenoise breaks when it takes over again
-    fcntl(fileno(stdin), F_SETFL, flags);
+    // No Ctrl+C anymore: the command may run from MQTT, where reading stdin would steal the console's input
+    xSemaphoreTake(ctx.done, portMAX_DELAY);
 
     uint32_t transmitted;
     uint32_t received;
@@ -135,39 +142,39 @@ static int cmdPing(int argc, char** argv)
     esp_ping_get_profile(ping, ESP_PING_PROF_REQUEST, &transmitted, sizeof(transmitted));
     esp_ping_get_profile(ping, ESP_PING_PROF_REPLY, &received, sizeof(received));
     esp_ping_get_profile(ping, ESP_PING_PROF_DURATION, &total_time_ms, sizeof(total_time_ms));
-    printf("%" PRIu32 " packets transmitted, %" PRIu32 " received, time %" PRIu32 " ms\n", transmitted, received, total_time_ms);
+    appendf(reply, "%" PRIu32 " packets transmitted, %" PRIu32 " received, time %" PRIu32 " ms", transmitted, received, total_time_ms);
 
     // The ping task frees the session itself and won't call on_ping_end again, so the semaphore can go now
     esp_ping_delete_session(ping);
-    vSemaphoreDelete(done);
+    vSemaphoreDelete(ctx.done);
     return 0;
 }
 
-static int cmdIpconfig(int argc, char** argv)
+static int cmdIpconfig(int argc, char** argv, std::string& reply)
 {
-    printf("==== WLAN ====\n");
+    reply += "==== WLAN ====\n";
 
     wifi_mode_t mode;
     if (esp_wifi_get_mode(&mode) != ESP_OK)
     {
-        printf("Mode: %s\n", wifiModeToString(WIFI_MODE_NULL));
+        appendf(reply, "Mode: %s\n", wifiModeToString(WIFI_MODE_NULL));
         return 0;
     }
-    printf("Mode: %s\n", wifiModeToString(mode));
+    appendf(reply, "Mode: %s\n", wifiModeToString(mode));
 
     wifi_ap_record_t ap;
     if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK)
     {
-        printf("Status: Disconnected\n");
+        reply += "Status: Disconnected\n";
         return 0;
     }
-    printf("Status: Connected\n");
+    reply += "Status: Connected\n";
 
-    printf("\n");
-    printf("SSID: %s\n", reinterpret_cast<const char*>(ap.ssid));
-    printf("BSSID: " MACSTR "\n", MAC2STR(ap.bssid));
-    printf("Channel: %u\n", ap.primary);
-    printf("RSSI: %d dBm\n", ap.rssi);
+    reply += "\n";
+    appendf(reply, "SSID: %s\n", reinterpret_cast<const char*>(ap.ssid));
+    appendf(reply, "BSSID: " MACSTR "\n", MAC2STR(ap.bssid));
+    appendf(reply, "Channel: %u\n", ap.primary);
+    appendf(reply, "RSSI: %d dBm\n", ap.rssi);
 
     esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
     if (!netif)
@@ -178,34 +185,34 @@ static int cmdIpconfig(int argc, char** argv)
     esp_netif_ip_info_t ip;
     if (esp_netif_get_ip_info(netif, &ip) == ESP_OK)
     {
-        printf("\n");
-        printf("IP: " IPSTR "\n", IP2STR(&ip.ip));
-        printf("Subnet Mask: " IPSTR "\n", IP2STR(&ip.netmask));
-        printf("Gateway: " IPSTR "\n", IP2STR(&ip.gw));
+        reply += "\n";
+        appendf(reply, "IP: " IPSTR "\n", IP2STR(&ip.ip));
+        appendf(reply, "Subnet Mask: " IPSTR "\n", IP2STR(&ip.netmask));
+        appendf(reply, "Gateway: " IPSTR "\n", IP2STR(&ip.gw));
     }
 
-    printf("\n");
+    reply += "\n";
     const char* hostname = nullptr;
     if (esp_netif_get_hostname(netif, &hostname) == ESP_OK && hostname)
     {
-        printf("Hostname: %s\n", hostname);
+        appendf(reply, "Hostname: %s\n", hostname);
     }
 
     esp_netif_dns_info_t dns;
     if (esp_netif_get_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns) == ESP_OK)
     {
-        printf("DNS1: " IPSTR "\n", IP2STR(&dns.ip.u_addr.ip4));
+        appendf(reply, "DNS1: " IPSTR "\n", IP2STR(&dns.ip.u_addr.ip4));
     }
     if (esp_netif_get_dns_info(netif, ESP_NETIF_DNS_BACKUP, &dns) == ESP_OK)
     {
-        printf("DNS2: " IPSTR "\n", IP2STR(&dns.ip.u_addr.ip4));
+        appendf(reply, "DNS2: " IPSTR "\n", IP2STR(&dns.ip.u_addr.ip4));
     }
     return 0;
 }
 
 void registerNetworkCommands()
 {
-    pingArgs.count = arg_int0("n", "count", "<n>", "Number of pings, 0 means infinite (default 5). Abort with Ctrl+C");
+    pingArgs.count = arg_int0("n", "count", "<n>", "Number of pings, 1-20 (default 5)");
     pingArgs.host = arg_str1(nullptr, nullptr, "<host>", "Hostname or IPv4 address");
     pingArgs.end = arg_end(2);
 

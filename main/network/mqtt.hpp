@@ -14,6 +14,7 @@ class MqttHandler
         static constexpr const char *TAG = "[MQTT]";
         static void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
         std::string handleData(esp_mqtt_event_handle_t event);
+        esp_mqtt_client_handle_t client = nullptr;
 
     public:
         esp_err_t init();
