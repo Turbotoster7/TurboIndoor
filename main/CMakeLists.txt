@@ -7,6 +7,7 @@ idf_component_register(
         "network/wifi.cpp"
         "network/mqtt.cpp"
         "device/memory.cpp"
+        "display/display.cpp"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
         console

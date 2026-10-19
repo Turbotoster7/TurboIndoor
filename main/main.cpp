@@ -23,4 +23,23 @@ extern "C" void app_main(void)
     {
         mqtt.start();
     }
+    // Hub75Config config{};
+    // config.panel_width = 64;
+    // config.panel_height = 64;
+    // config.shift_driver = Hub75ShiftDriver::FM6126A;
+    // config.min_refresh_rate = 10;
+    // config.pins.r1 = 0;  config.pins.g1 = 18; config.pins.b1 = 2;
+    // config.pins.r2 = 14; config.pins.g2 = 12; config.pins.b2 = 13;
+    // config.pins.a = 23;  config.pins.b = 19;  config.pins.c = 5;
+    // config.pins.d = 17;  config.pins.e = 32;
+    // config.pins.lat = 4; config.pins.oe = 15; config.pins.clk = 16;
+
+    // static Hub75Driver matrix(config);   // static, żeby nie zniknął po wyjściu z app_main
+    // matrix.begin();
+    // matrix.set_brightness(30);
+    // matrix.set_pixel(0, 0, 255, 0, 0);        // lewy górny: czerwony
+    // matrix.set_pixel(63, 0, 0, 255, 0);       // prawy górny: zielony
+    // matrix.set_pixel(0, 63, 0, 0, 255);       // lewy dolny: niebieski
+    // matrix.set_pixel(63, 63, 255, 255, 255);  // prawy dolny: biały
+
 }
