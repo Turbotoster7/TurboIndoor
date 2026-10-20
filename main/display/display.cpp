@@ -26,7 +26,6 @@ namespace helpers
 
 void Display::createConfig()
 {
-    Hub75Config config{};
     config.panel_width = 64;
     config.panel_height = 64;
     config.layout_cols = panels_x;
@@ -36,11 +35,18 @@ void Display::createConfig()
     return;
 }
 
+esp_err_t Display::initMatrix(uint8_t brightness)
+{
+    ESP_RETURN_ON_FALSE(matrix->begin(), ESP_ERR_INVALID_RESPONSE, diodeTag, "Failed to inint matrix");
+    matrix->set_brightness(brightness);
+    return ESP_OK;
+}
+
 esp_err_t Display::init(uint8_t brightness, uint8_t panels_x, uint8_t panels_y)
 {
-    ESP_RETURN_ON_FALSE(helpers::checkbrightness(brightness), ESP_ERR_INVALID_ARG, TAG,
+    ESP_RETURN_ON_FALSE(helpers::checkbrightness(brightness), ESP_ERR_INVALID_ARG, diodeTag,
                         "brightness %d out of range 0-100", brightness);
-    ESP_RETURN_ON_FALSE(helpers::checkpanels(panels_x, panels_y), ESP_ERR_INVALID_ARG, TAG,
+    ESP_RETURN_ON_FALSE(helpers::checkpanels(panels_x, panels_y), ESP_ERR_INVALID_ARG, diodeTag,
                         "invalid panel layout %dx%d", panels_x, panels_y);
 
     this->brightness = brightness;
@@ -50,9 +56,17 @@ esp_err_t Display::init(uint8_t brightness, uint8_t panels_x, uint8_t panels_y)
     this->height = panels_y * 64;
 
     createConfig();
+    matrix = new Hub75Driver(config);
+    initMatrix(brightness);
     return ESP_OK;
 }
 
+esp_err_t Display::parseDiode(Diode diode)
+{
+    ESP_RETURN_ON_FALSE(diode.x >  width || diode.y > height, ESP_ERR_INVALID_ARG, diodeTag, "Wrong x or y point");
+    matrix->set_pixel(diode.x, diode.y, diode.color.r, diode.color.g, diode.color.b);
+    return ESP_OK;
+}
 
 
 bool Display::set_brightness(uint8_t level)
@@ -68,6 +82,6 @@ bool Display::set_brightness(uint8_t level)
 esp_err_t Display::checkBuffer()
 {
     auto frameBuffer = (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_DMA);
-    ESP_RETURN_ON_FALSE(frameBuffer, ESP_ERR_NO_MEM, TAG, "No DMA memory for that buffer");
+    ESP_RETURN_ON_FALSE(frameBuffer, ESP_ERR_NO_MEM, diodediodeTag, "No DMA memory for that buffer");
     return ESP_OK;
 }
