@@ -3,6 +3,9 @@
 #include "esp_check.h"
 #include "esp_err.h"
 #include "esp_heap_caps.h"
+#include "sdkconfig.h"
+
+Display display;
 
 namespace helpers
 {
@@ -22,6 +25,10 @@ namespace helpers
         if (panels_x && panels_y == 0) return false;
         return true;
     }
+    uint8_t percentToRaw(uint8_t percent)
+    {
+        return percent * 255 / 100;
+    }
 }
 
 void Display::createConfig()
@@ -31,15 +38,43 @@ void Display::createConfig()
     config.layout_cols = panels_x;
     config.layout_rows = panels_y;
     config.shift_driver = Hub75ShiftDriver::FM6126A;
-    config.brightness = brightness * 255 / 100;
+    config.brightness = helpers::percentToRaw(brightness);
+
+    // Data pins (upper half)
+    config.pins.r1 = CONFIG_HUB75_PIN_R1;
+    config.pins.g1 = CONFIG_HUB75_PIN_G1;
+    config.pins.b1 = CONFIG_HUB75_PIN_B1;
+    // Data pins (lower half)
+    config.pins.r2 = CONFIG_HUB75_PIN_R2;
+    config.pins.g2 = CONFIG_HUB75_PIN_G2;
+    config.pins.b2 = CONFIG_HUB75_PIN_B2;
+    // Address lines (E is needed for 64-row panels)
+    config.pins.a = CONFIG_HUB75_PIN_A;
+    config.pins.b = CONFIG_HUB75_PIN_B;
+    config.pins.c = CONFIG_HUB75_PIN_C;
+    config.pins.d = CONFIG_HUB75_PIN_D;
+    config.pins.e = CONFIG_HUB75_PIN_E;
+    // Control signals
+    config.pins.lat = CONFIG_HUB75_PIN_LAT;
+    config.pins.oe  = CONFIG_HUB75_PIN_OE;
+    config.pins.clk = CONFIG_HUB75_PIN_CLK;
+    ESP_LOGI(diodeTag, "config OK");
     return;
 }
 
 esp_err_t Display::initMatrix(uint8_t brightness)
 {
     ESP_RETURN_ON_FALSE(matrix->begin(), ESP_ERR_INVALID_RESPONSE, diodeTag, "Failed to inint matrix");
-    matrix->set_brightness(brightness);
+    ESP_LOGI(diodeTag, "matrix init ok");
     return ESP_OK;
+}
+
+bool Display::set_brightness(uint8_t level)
+{
+    if (!helpers::checkbrightness(level) || matrix == nullptr) return false;
+    brightness = level;
+    matrix->set_brightness(helpers::percentToRaw(level));
+    return true;
 }
 
 esp_err_t Display::init(uint8_t brightness, uint8_t panels_x, uint8_t panels_y)
@@ -58,6 +93,7 @@ esp_err_t Display::init(uint8_t brightness, uint8_t panels_x, uint8_t panels_y)
     createConfig();
     matrix = new Hub75Driver(config);
     initMatrix(brightness);
+    ESP_LOGI(diodeTag, "Init succes");
     return ESP_OK;
 }
 
@@ -82,6 +118,6 @@ bool Display::set_brightness(uint8_t level)
 esp_err_t Display::checkBuffer()
 {
     auto frameBuffer = (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_DMA);
-    ESP_RETURN_ON_FALSE(frameBuffer, ESP_ERR_NO_MEM, diodediodeTag, "No DMA memory for that buffer");
+    ESP_RETURN_ON_FALSE(frameBuffer, ESP_ERR_NO_MEM, diodeTag, "No DMA memory for that buffer");
     return ESP_OK;
 }

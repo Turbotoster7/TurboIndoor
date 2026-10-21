@@ -5,6 +5,10 @@
 #include "./network/wifi.hpp"
 #include "./network/mqtt.hpp"
 #include "./device/memory.hpp"
+#include "./display/display.hpp"
+
+static constexpr uint8_t kPanelsx = 1;
+static constexpr uint8_t kPanelsy = 1;
 
 extern "C" void app_main(void)
 {
@@ -23,6 +27,9 @@ extern "C" void app_main(void)
     {
         mqtt.start();
     }
+    display.init(100, kPanelsx, kPanelsy);
+    
+
     // Hub75Config config{};
     // config.panel_width = 64;
     // config.panel_height = 64;
