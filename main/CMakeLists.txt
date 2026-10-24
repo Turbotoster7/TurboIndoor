@@ -8,6 +8,7 @@ idf_component_register(
         "network/mqtt.cpp"
         "device/memory.cpp"
         "display/display.cpp"
+        "display/parseLayout/layout.cpp"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
         console
@@ -17,6 +18,7 @@ idf_component_register(
         esp_netif
         esp_timer
         esp_wifi
+        json
         lwip
         nvs_flash
         spi_flash

@@ -97,9 +97,11 @@ esp_err_t Display::init(uint8_t brightness, uint8_t panels_x, uint8_t panels_y)
     return ESP_OK;
 }
 
-esp_err_t Display::parseDiode(Diode diode)
+esp_err_t Display::parseDiode(const Diode& diode)
 {
-    ESP_RETURN_ON_FALSE(diode.x >  width || diode.y > height, ESP_ERR_INVALID_ARG, diodeTag, "Wrong x or y point");
+    ESP_RETURN_ON_FALSE(diode.x < width && diode.y < height,
+                        ESP_ERR_INVALID_ARG, diodeTag,
+                        "Wrong point (%d, %d)", diode.x, diode.y);
     matrix->set_pixel(diode.x, diode.y, diode.color.r, diode.color.g, diode.color.b);
     return ESP_OK;
 }
