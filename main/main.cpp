@@ -6,6 +6,7 @@
 #include "./network/mqtt.hpp"
 #include "./device/memory.hpp"
 #include "./display/display.hpp"
+#include "./display/parseLayout/layout.hpp"
 
 static constexpr uint8_t kPanelsx = 1;
 static constexpr uint8_t kPanelsy = 1;

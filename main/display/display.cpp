@@ -92,7 +92,7 @@ esp_err_t Display::init(uint8_t brightness, uint8_t panels_x, uint8_t panels_y)
 
     createConfig();
     matrix = new Hub75Driver(config);
-    initMatrix(brightness);
+    ESP_RETURN_ON_ERROR(initMatrix(brightness), diodeTag, "failed init matrix");
     ESP_LOGI(diodeTag, "Init succes");
     return ESP_OK;
 }
