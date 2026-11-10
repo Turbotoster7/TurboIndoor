@@ -4,6 +4,7 @@
 #include "cJSON.h"
 
 static constexpr char* parserTag = "[parser]";
+static constexpr char* littlefsTag = "[littlefs]";
 
 namespace 
 {
@@ -69,7 +70,26 @@ esp_err_t layout::parse(const std::string& json, Layout& out)
     return ESP_OK;
 }
 
-// esp_err_t layout::loadFromFile(const char* path, Layout& out)
-// {
-    
-// }
+esp_err_t layout::loadFromFile(const char* path, std::string& json)
+{
+    FILE* file = fopen(path, "rb");
+    ESP_RETURN_ON_FALSE(file != nullptr, ESP_ERR_NOT_FOUND, littlefsTag, "no such file: %s", path);
+
+    fseek(file, 0, SEEK_END);
+    long fileSize = ftell(file);
+    fseek(file, 0, SEEK_SET);
+
+    if (fileSize <= 0)
+    {
+        fclose(file);
+        ESP_LOGE(littlefsTag, "empty file: %s", path);
+        return ESP_ERR_INVALID_SIZE;
+    }
+
+    json.resize(fileSize);
+    size_t readBytes = fread(&json[0], 1, fileSize, file);
+    fclose(file);
+
+    ESP_RETURN_ON_FALSE(readBytes == static_cast<size_t>(fileSize), ESP_ERR_INVALID_SIZE, littlefsTag, "error loading file");
+    return ESP_OK;
+}

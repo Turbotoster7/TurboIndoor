@@ -1,6 +1,7 @@
 #include "memory.hpp"
 #include <string>
 #include "esp_log.h"
+#include "esp_check.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 

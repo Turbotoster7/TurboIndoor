@@ -14,7 +14,7 @@ class MemoryDriver
         esp_err_t init();
         void saveWifi(const std::string& ssid, const std::string& password);
         std::string getWifiSSID();
-        std::string getWifiPassword();
+        std::string getWifiPassword();       
 };
 
 extern MemoryDriver memory;
