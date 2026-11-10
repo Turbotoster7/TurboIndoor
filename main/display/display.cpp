@@ -106,17 +106,6 @@ esp_err_t Display::parseDiode(const Diode& diode)
     return ESP_OK;
 }
 
-
-bool Display::set_brightness(uint8_t level)
-{
-    if (helpers::checkbrightness(level))
-    {
-        brightness = level;
-        return true;
-    }
-    return false;
-}
-
 esp_err_t Display::checkBuffer()
 {
     auto frameBuffer = (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_DMA);
