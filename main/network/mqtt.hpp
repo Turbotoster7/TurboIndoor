@@ -8,12 +8,27 @@
 class MqttHandler
 {
     private:
-        std::atomic<bool> connected{false};
+        // global for every topic that might be used
+        static constexpr size_t kTopicSize {64};
+        char currentTopic[kTopicSize];
 
+        // Logger setup
+        std::atomic<bool> connected{false};
         esp_mqtt_client_config_t config{};
         static constexpr const char *TAG = "[MQTT]";
         static void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
+        
+        /** making the message from the parts MQTT_EVNT_DATA */
+        static constexpr size_t kMaxMessageSize = 20 * 1024;
+        char rxBuffer[kMaxMessageSize] = {};
+        size_t rxLen {0};
+        bool rxDroping = false;
+
+        // mqtt methods
         std::string handleData(esp_mqtt_event_handle_t event);
+        // void messageComplete();
+        void resetRx();
+
         esp_mqtt_client_handle_t client = nullptr;
 
     public:

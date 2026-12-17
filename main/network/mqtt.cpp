@@ -6,6 +6,7 @@
 #include "mqtt_client.h"
 #include <string>
 #include <string.h>
+#include "esp_system.h"
 
 MqttHandler mqtt;
 
@@ -36,6 +37,8 @@ esp_err_t MqttHandler::start()
 
 bool MqttHandler::isConnected() { return connected;}
 
+
+// mqtt methods
 std::string MqttHandler::handleData(esp_mqtt_event_handle_t event)
 {
     std::string fromTopic(event->topic, event->topic_len);
@@ -44,6 +47,23 @@ std::string MqttHandler::handleData(esp_mqtt_event_handle_t event)
     // handleCommand(topic, payload);
     return payload;
 }
+
+void MqttHandler::resetRx(){
+    rxLen = 0;
+    currentTopic[0] = '\0';
+    rxDroping = false;
+}
+
+// void MqttHandler::messageComplete(){
+//     ESP_LOGI(TAG, "completed %s %u %B , free heap %u B, starts: %.*s",
+//     currentTopic, unsigned(rxLen),     
+    
+    
+//     )
+// }
+
+
+
 
 esp_err_t MqttHandler::mqttPublish(const std::string& data, int qos, bool retain)
 {

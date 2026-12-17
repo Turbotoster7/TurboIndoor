@@ -12,7 +12,7 @@
 class WifiDriver
 {
     private:
-
+        const char* TAG = "wifi_driver";
         static constexpr EventBits_t CONNECTED_BIT = BIT0;
         static constexpr EventBits_t FAIL_BIT = BIT1;
         static constexpr int MAX_RETRIES = 5;

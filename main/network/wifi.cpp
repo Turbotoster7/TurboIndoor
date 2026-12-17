@@ -7,9 +7,6 @@
 #include "esp_wifi.h"
 #include "esp_wifi_types_generic.h"
 
-static const char* TAG = "wifi_driver";
-
-
 WifiDriver wifi;
 
 esp_err_t WifiDriver::init()

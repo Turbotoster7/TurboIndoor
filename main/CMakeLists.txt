@@ -6,6 +6,7 @@ idf_component_register(
         "console/network_commands.cpp"
         "network/wifi.cpp"
         "network/mqtt.cpp"
+        "network/weather.cpp"
         "device/memory.cpp"
         "display/display.cpp"
         "display/parseLayout/layout.cpp"
