@@ -22,11 +22,11 @@ class MqttHandler
         static constexpr size_t kMaxMessageSize = 20 * 1024;
         char rxBuffer[kMaxMessageSize] = {};
         size_t rxLen {0};
-        bool rxDroping = false;
+        bool rxDropping = false;     // true = current message rejected, skip the rest of its chunks
 
         // mqtt methods
-        std::string handleData(esp_mqtt_event_handle_t event);
-        // void messageComplete();
+        void handleData(esp_mqtt_event_handle_t event);
+        void messageComplete();
         void resetRx();
 
         esp_mqtt_client_handle_t client = nullptr;

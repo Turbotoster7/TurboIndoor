@@ -31,6 +31,7 @@ class Display
         Hub75Config config{};
         const char* diodeTag = "[Matrix]";
 
+        esp_err_t matrixExisting();
         void createConfig();
         esp_err_t initMatrix(uint8_t brightness);
         void reserveBuffer();
@@ -40,7 +41,8 @@ class Display
         esp_err_t init(uint8_t brightness, uint8_t panels_x, uint8_t panels_y);
         bool      set_brightness(uint8_t level);
         esp_err_t checkBuffer();
-
+        esp_err_t fillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, Color color);
+        esp_err_t clearScreen(Color color = {0, 0, 0}); 
 
 };
 

@@ -9,6 +9,7 @@ Display display;
 
 namespace helpers
 {
+    
     bool checkbrightness(uint8_t brightness)
     {
         if(brightness > 100) return false;
@@ -30,6 +31,12 @@ namespace helpers
         return percent * 255 / 100;
     }
 }
+
+esp_err_t Display::matrixExisting(){
+    ESP_RETURN_ON_FALSE(matrix != nullptr, ESP_ERR_INVALID_ARG, diodeTag, "Nullptr matrix");
+    return ESP_OK;
+}
+
 
 void Display::createConfig()
 {
@@ -110,5 +117,26 @@ esp_err_t Display::checkBuffer()
 {
     auto frameBuffer = (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_DMA);
     ESP_RETURN_ON_FALSE(frameBuffer, ESP_ERR_NO_MEM, diodeTag, "No DMA memory for that buffer");
+    return ESP_OK;
+}
+
+esp_err_t Display::fillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, Color color){
+    auto code = matrixExisting();
+    if (code != ESP_OK) return code;
+    bool condition = !(x + w > width) && !(y + h > height);
+    ESP_RETURN_ON_FALSE(condition, ESP_ERR_INVALID_ARG, diodeTag, "Out of bounds");
+    matrix->fill(x, y, w, h, color.r, color.g, color.b);
+    return ESP_OK;
+}
+
+esp_err_t Display::clearScreen(Color color){
+    auto code = matrixExisting();
+    if (code != ESP_OK) return code;
+
+    if (color.r == 0 && color.g == 0 && color.b == 0) {
+        matrix->clear();
+    } else {
+        matrix->fill(0, 0, width, height, color.r, color.g, color.b);
+    }
     return ESP_OK;
 }

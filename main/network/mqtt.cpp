@@ -39,30 +39,73 @@ bool MqttHandler::isConnected() { return connected;}
 
 
 // mqtt methods
-std::string MqttHandler::handleData(esp_mqtt_event_handle_t event)
+
+// A message bigger than the client buffer (1 KB) arrives as several MQTT_EVENT_DATA events.
+// This glues them back together in rxBuffer; messageComplete() runs once the whole message is in.
+void MqttHandler::handleData(esp_mqtt_event_handle_t event)
 {
-    std::string fromTopic(event->topic, event->topic_len);
-    std::string payload(event->data, event->data_len);
-    ESP_LOGI(TAG, "mqtt command from: %s, payload: %s", fromTopic.c_str(), payload.c_str());
-    // handleCommand(topic, payload);
-    return payload;
+    const size_t offset = event->current_data_offset;
+    const size_t len    = event->data_len;
+    const size_t total  = event->total_data_len;
+
+    // STEP 0 (diagnostics): shows how a message is split; remove it or change it to ESP_LOGD later
+    ESP_LOGI(TAG, "chunk: topic_len=%d offset=%d len=%d total=%d",
+             event->topic_len, event->current_data_offset, event->data_len, event->total_data_len);
+
+    // 1. offset 0 = new message (only this chunk carries the topic)
+    if (offset == 0)
+    {
+        resetRx();
+        // %.*s copies a topic without \0, snprintf truncates it to the array and always adds \0
+        snprintf(currentTopic, sizeof(currentTopic), "%.*s", event->topic_len, event->topic);
+        if (total > sizeof(rxBuffer))
+        {
+            ESP_LOGW(TAG, "%s: message %u B > buffer %u B, dropping",
+                     currentTopic, unsigned(total), unsigned(sizeof(rxBuffer)));
+            rxDropping = true;
+            return;
+        }
+    }
+
+    // 2. the rest of a rejected message
+    if (rxDropping) return;
+
+    // 3. a chunk must start where the previous one ended,
+    //    and memcpy must never write past rxBuffer, even if the broker sends nonsense
+    if (offset != rxLen || rxLen + len > sizeof(rxBuffer))
+    {
+        ESP_LOGW(TAG, "bad chunk (offset %u, len %u, have %u), dropping",
+                 unsigned(offset), unsigned(len), unsigned(rxLen));
+        resetRx();
+        rxDropping = true;
+        return;
+    }
+
+    // 4. append
+    memcpy(rxBuffer + rxLen, event->data, len);
+    rxLen += len;
+
+    // 5. complete?
+    if (rxLen == total)
+    {
+        messageComplete();
+        resetRx();
+    }
 }
 
 void MqttHandler::resetRx(){
-    rxLen = 0;
+    rxLen = 0;              // the buffer itself needs no clearing: rxLen says what is valid in it
     currentTopic[0] = '\0';
-    rxDroping = false;
+    rxDropping = false;
 }
 
-// void MqttHandler::messageComplete(){
-//     ESP_LOGI(TAG, "completed %s %u %B , free heap %u B, starts: %.*s",
-//     currentTopic, unsigned(rxLen),     
-    
-    
-//     )
-// }
-
-
+void MqttHandler::messageComplete(){
+    // rxBuffer has no \0: print it with %.*s and a length, never with %s
+    ESP_LOGI(TAG, "complete: %s, %u B, free heap %u B, starts: %.*s",
+             currentTopic, unsigned(rxLen), unsigned(esp_get_free_heap_size()),
+             int(rxLen < 40 ? rxLen : 40), rxBuffer);
+    // STEP 2: notify the display task here
+}
 
 
 esp_err_t MqttHandler::mqttPublish(const std::string& data, int qos, bool retain)
@@ -118,7 +161,7 @@ void MqttHandler::onEvent(void *arg, esp_event_base_t base, int32_t id, void *da
         }
         case MQTT_EVENT_DATA:
         {
-            self->handleData(event); // for now only logs what came in
+            self->handleData(event); // one call per chunk; see handleData
             break;
         }
 
