@@ -11,3 +11,6 @@ managed_components/
 .pio
 compile_commands.json
 main/network/broker.hpp
+
+# Python cache (tools/gen_fonts.py)
+__pycache__/
