@@ -33,6 +33,6 @@ direct_dependencies:
 - esphome/esp-hub75
 - espressif/mqtt
 - idf
-manifest_hash: dd392a7fa367762b24442afe94aa671303c76a080ee45c32707d56a874c51cff
+manifest_hash: ed9120e3d544723d1eb3528dc15d9afdbd368979390ae2cd01edff1ed3637b1f
 target: esp32
 version: 2.0.0

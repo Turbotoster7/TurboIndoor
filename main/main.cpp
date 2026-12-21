@@ -8,11 +8,20 @@
 #include "./display/display.hpp"
 #include "./display/parseLayout/layout.hpp"
 
+#if __has_include("turbo_helper.h")
+#include "turbo_helper.h"
+#define TURBOINDOOR_HAS_HELPER 1
+#endif
+
 static constexpr uint8_t kPanelsx = 1;
 static constexpr uint8_t kPanelsy = 1;
 
 extern "C" void app_main(void)
 {
+#if TURBOINDOOR_HAS_HELPER
+    // Telemetry lines for TurboESP32Helper on the console. Not fatal: the frame works without it.
+    ESP_ERROR_CHECK_WITHOUT_ABORT(turbo_helper_start());
+#endif
     ESP_ERROR_CHECK(memory.init());
     ESP_ERROR_CHECK(wifi.init());
 

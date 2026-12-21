@@ -24,3 +24,6 @@ idf_component_register(
         nvs_flash
         spi_flash
 )
+
+# turbo_helper only if the top CMakeLists.txt found it (main.cpp checks with __has_include)
+idf_component_optional_requires(PRIVATE turbo_helper)
