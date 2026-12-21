@@ -41,6 +41,13 @@ namespace helpers
             uint8_t c2 = static_cast<uint8_t>(*s++);
             return ((c & 0x1Fu) << 6) | (c2 & 0x3Fu);
         }
+        // 3 bytes, e.g. the hearts ♥ (E2 99 A5); '\0' fails the 0x80 test, so s[1] is read only when s[0] is a real byte
+        if ((c & 0xF0) == 0xE0 && (static_cast<uint8_t>(s[0]) & 0xC0) == 0x80
+                               && (static_cast<uint8_t>(s[1]) & 0xC0) == 0x80) {
+            uint8_t c2 = static_cast<uint8_t>(*s++);
+            uint8_t c3 = static_cast<uint8_t>(*s++);
+            return ((c & 0x0Fu) << 12) | ((c2 & 0x3Fu) << 6) | (c3 & 0x3Fu);
+        }
         while (*s != '\0' && (static_cast<uint8_t>(*s) & 0xC0) == 0x80) {
             ++s;
         }
@@ -55,6 +62,24 @@ namespace helpers
     }
     return -1;
 }
+
+    // glyph index of the character, '?' when the font does not have it, -1 when it has neither
+    int glyphOrFallback(const fonts::Font& font, uint32_t codepoint) {
+        int idx = codepoint <= 0xFFFF ? findGlyphIndex(font, static_cast<uint16_t>(codepoint)) : -1;
+        if (idx < 0) idx = findGlyphIndex(font, '?');
+        return idx;
+    }
+
+    // width of the word starting at s: up to the next space, new line or the end of the text.
+    // s is a copy of the caller's pointer, so measuring does not move the caller forward.
+    uint16_t wordWidth(const char* s, const fonts::Font& font) {
+        uint16_t w = 0;
+        while (*s != '\0' && *s != ' ' && *s != '\n') {
+            const int idx = glyphOrFallback(font, nextCodepoint(s));
+            if (idx >= 0) w = static_cast<uint16_t>(w + font.glyphs[idx].width);
+        }
+        return w;
+    }
 }
 
 esp_err_t Display::matrixExisting(){
@@ -69,6 +94,10 @@ void Display::createConfig()
     config.panel_height = 64;
     config.layout_cols = panels_x;
     config.layout_rows = panels_y;
+    // Our panel is a "four-scan" 64x64 (16 row addresses, not 32), the same setting ekoslupek_soft
+    // uses for it (FOUR_SCAN_64PX_HIGH). ekoslupek says FM6124; esp-hub75 has no FM6124 init yet,
+    // and the old library sends FM6124 and FM6126A the same init sequence, so FM6126A it is.
+    config.scan_wiring = Hub75ScanWiring::SCAN_1_8_64PX_HIGH;
     config.shift_driver = Hub75ShiftDriver::FM6126A;
     config.brightness = helpers::percentToRaw(brightness);
 
@@ -187,9 +216,68 @@ esp_err_t Display::drawPixel(uint8_t x, uint8_t y, Color color){
     return ESP_OK;
 }
 
+// Draws text inside the box at (x, y), boxSizeX x boxSizeY pixels. Words wrap to the next line at
+// spaces, '\n' starts a new line, a word wider than the whole box breaks at the box edge.
+// Lines that do not fit below the box are not drawn.
 esp_err_t Display::drawText(uint8_t x, uint8_t y, uint8_t boxSizeX, uint8_t boxSizeY,  const char* text, const fonts::Font& font, Color color){
     auto code = matrixExisting();
     if (code != ESP_OK) return code;
+    ESP_RETURN_ON_FALSE(text != nullptr && font.glyphs != nullptr && font.rows != nullptr,
+                        ESP_ERR_INVALID_ARG, diodeTag, "drawText: no text or no font");
+
+    // box edges, cut to the screen; uint16_t, so x + boxSizeX cannot wrap around past 255
+    uint16_t right = x + boxSizeX;
+    uint16_t bottom = y + boxSizeY;
+    if (right > width) right = width;
+    if (bottom > height) bottom = height;
+    ESP_RETURN_ON_FALSE(y + font.height <= bottom, ESP_ERR_INVALID_SIZE, diodeTag,
+                        "drawText: font %s (%u px) does not fit in the box", font.name, unsigned(font.height));
+
+    uint16_t cursorX = x;
+    uint16_t cursorY = y;
+
+    // a lambda: a small function inside drawText that sees its variables ([&] = by reference).
+    // Moves the cursor to the next line; false when that line would not fit in the box.
+    auto newLine = [&]() {
+        cursorX = x;
+        cursorY += font.height;
+        return cursorY + font.height <= bottom;
+    };
+
+    const int space = helpers::glyphOrFallback(font, ' ');
+    const uint8_t spaceWidth = space < 0 ? 0 : font.glyphs[space].width;
+
+    const char* p = text;
+    while (*p != '\0') {
+        if (*p == '\n') {
+            ++p;
+            if (!newLine()) return ESP_OK;
+            continue;
+        }
+        if (*p == ' ') {
+            ++p;
+            if (cursorX != x) cursorX += spaceWidth;     // no spaces at the start of a line
+            continue;
+        }
+
+        // a word: when it does not fit in what is left of this line, it starts on the next one
+        if (cursorX != x && cursorX + helpers::wordWidth(p, font) > right) {
+            if (!newLine()) return ESP_OK;
+        }
+
+        // draw the word glyph by glyph; a word wider than the whole box breaks at the box edge
+        while (*p != '\0' && *p != ' ' && *p != '\n') {
+            const int idx = helpers::glyphOrFallback(font, helpers::nextCodepoint(p));
+            if (idx < 0) continue;
+            const uint8_t w = font.glyphs[idx].width;
+            if (cursorX + w > right) {
+                // cursorX == x: even an empty line is too narrow for this glyph, stop instead of looping
+                if (cursorX == x || !newLine()) return ESP_OK;
+            }
+            drawGlyph(cursorX, static_cast<uint8_t>(cursorY), font, static_cast<uint16_t>(idx), color);
+            cursorX += w;
+        }
+    }
     return ESP_OK;
 }
 
@@ -218,6 +306,7 @@ void Display::drawGlyph(uint16_t x, uint8_t y,
                         uint16_t index,
                         Color color) {
     const auto rows = glyphRows(font, index);
+    if (rows.empty()) return;                    // bad index: glyphs[index] would read past the array
     const uint8_t wd = font.glyphs[index].width;
 
     uint8_t row = 0;
