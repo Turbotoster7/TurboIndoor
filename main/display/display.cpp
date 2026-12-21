@@ -4,6 +4,10 @@
 #include "esp_err.h"
 #include "esp_heap_caps.h"
 #include "sdkconfig.h"
+#include "display/bitmaps/font.hpp"
+#include <string_view>
+
+
 
 Display display;
 
@@ -30,6 +34,27 @@ namespace helpers
     {
         return percent * 255 / 100;
     }
+    uint32_t nextCodepoint(const char*& s) {
+        uint8_t c = static_cast<uint8_t>(*s++);
+        if (c < 0x80) return c;
+        if ((c & 0xE0) == 0xC0 && *s != '\0' && (static_cast<uint8_t>(*s) & 0xC0) == 0x80) {
+            uint8_t c2 = static_cast<uint8_t>(*s++);
+            return ((c & 0x1Fu) << 6) | (c2 & 0x3Fu);
+        }
+        while (*s != '\0' && (static_cast<uint8_t>(*s) & 0xC0) == 0x80) {
+            ++s;
+        }
+        return '?';
+    }
+
+    int findGlyphIndex(const fonts::Font& font, uint16_t codepoint) {
+    for (int i = 0; i < font.glyphCount; ++i) {
+        if (font.glyphs[i].codepoint == codepoint) {
+            return i;
+        }
+    }
+    return -1;
+}
 }
 
 esp_err_t Display::matrixExisting(){
@@ -139,4 +164,70 @@ esp_err_t Display::clearScreen(Color color){
         matrix->fill(0, 0, width, height, color.r, color.g, color.b);
     }
     return ESP_OK;
+}
+// TEKTS
+
+
+std::span<const uint16_t> Display::glyphRows(const fonts::Font& font, uint16_t index) {
+    if (!font.rows || font.height == 0 || index >= font.glyphCount) {
+        return {};
+    }
+
+    const std::size_t totalRows = static_cast<std::size_t>(font.glyphCount) * font.height;
+    const std::span<const uint16_t> allRows{font.rows, totalRows};
+    const std::size_t offset = static_cast<std::size_t>(index) * font.height;
+
+    return allRows.subspan(offset, font.height);
+}
+
+esp_err_t Display::drawPixel(uint8_t x, uint8_t y, Color color){
+    auto code = matrixExisting();
+    if (code != ESP_OK) return code;
+    matrix->set_pixel(x, y, color.r, color.g, color.b);
+    return ESP_OK;
+}
+
+esp_err_t Display::drawText(uint8_t x, uint8_t y, uint8_t boxSizeX, uint8_t boxSizeY,  const char* text, const fonts::Font& font, Color color){
+    auto code = matrixExisting();
+    if (code != ESP_OK) return code;
+    return ESP_OK;
+}
+
+// returns matrix {length, height} that would be used to find if the box is within bounds
+// tylko czyste słowa bez znakuy nowej lini ani nic.
+std::pair<uint16_t, uint16_t> Display::textSize(const char* text, const fonts::Font& font) {
+    if (!text || *text == '\0' || !font.glyphs || font.height == 0) {
+        return {0, 0};
+    }
+    uint16_t length {0};
+    uint16_t height {0};
+
+    while (*text != '\0') {
+        const uint16_t cp = helpers::nextCodepoint(text);
+        int idx = helpers::findGlyphIndex(font, cp);
+        if (idx < 0) {idx = helpers::findGlyphIndex(font, '?');}
+        if (idx < 0) continue;
+        length = static_cast<uint16_t>(length + font.glyphs[idx].width);
+        height = font.height;
+    }
+    return {length, height};
+}
+
+void Display::drawGlyph(uint16_t x, uint8_t y,
+                        const fonts::Font& font,
+                        uint16_t index,
+                        Color color) {
+    const auto rows = glyphRows(font, index);
+    const uint8_t wd = font.glyphs[index].width;
+
+    uint8_t row = 0;
+    for (uint16_t bits : rows) {
+        const uint8_t py = static_cast<uint8_t>(y + row++);
+        if (bits == 0) continue;
+
+        for (uint8_t col = 0; col < wd; ++col) {
+            if ((bits & (0x8000u >> col)) == 0) continue;
+            drawPixel(static_cast<uint16_t>(x + col), py, color);
+        }
+    }
 }
