@@ -1,3 +1,6 @@
+# Firmware (main/): settings from idf.py build
+If:
+  PathExclude: components/.*
 CompileFlags:
   CompilationDatabase: build
   Add:
@@ -11,3 +14,11 @@ CompileFlags:
     - -fno-tree-switch-conversion
     - -fno-shrink-wrap
     - -fzero-init-padding-bits=*
+---
+# components/: settings from the PC tests (run cmake in host_test once so its build/ exists)
+If:
+  PathMatch: components/layout_parser/.*
+CompileFlags:
+  CompilationDatabase: components/layout_parser/host_test/build
+  Add:
+    - --target=x86_64-w64-mingw32

@@ -1,0 +1,16 @@
+{
+  "System": {
+    "version": 1,
+    "xRes": 64,
+    "yRes": 64
+  },
+  "Boxes": [
+    {
+      "type": "separator",
+      "id": "separator1",
+      "x": 12,
+      "y": 12,
+      "color": [255, 255, 255]
+    }
+  ]
+}
