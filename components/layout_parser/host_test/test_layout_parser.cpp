@@ -1,0 +1,432 @@
+// Testy parsera na PC. Ten main() nigdy nie trafia na ESP32.
+// W zlych testach zepsuta jest tylko jedna rzecz, zeby bylo wiadomo, co parser odrzucil.
+#include "layout_parser.hpp"
+#include "unity.h"
+#include <string>
+
+void setUp() {}
+void tearDown() {}
+
+// ---------- pomocnicy: tekst -> cJSON -> parser -> sprzatanie ----------
+
+static bool parseSeparatorText(const char* text, SeparatorData& box)
+{
+    cJSON* json = cJSON_Parse(text);
+    TEST_ASSERT_NOT_NULL_MESSAGE(json, "literowka w JSON-ie w tescie");
+    const bool ok = parseSeparator(json, box);
+    cJSON_Delete(json);
+    return ok;
+}
+
+static bool parseSystemText(const char* text, DisplayConf& conf)
+{
+    cJSON* json = cJSON_Parse(text);
+    TEST_ASSERT_NOT_NULL_MESSAGE(json, "literowka w JSON-ie w tescie");
+    const bool ok = parseSystemData(json, conf);
+    cJSON_Delete(json);
+    return ok;
+}
+
+// ---------- separator ----------
+
+static void test_separator_reads_all_fields()
+{
+    SeparatorData box;
+    TEST_ASSERT_TRUE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+    TEST_ASSERT_EQUAL_STRING("sep1", box.id);
+    TEST_ASSERT_EQUAL_UINT8(3, box.x);
+    TEST_ASSERT_EQUAL_UINT8(12, box.y);
+    TEST_ASSERT_EQUAL_UINT8(40, box.width);
+    TEST_ASSERT_EQUAL_UINT8(1, box.height);
+    TEST_ASSERT_EQUAL_UINT8(10, box.color[0]);
+    TEST_ASSERT_EQUAL_UINT8(20, box.color[1]);
+    TEST_ASSERT_EQUAL_UINT8(30, box.color[2]);
+}
+
+static void test_separator_accepts_x_0_and_255()
+{
+    SeparatorData box;
+    box.x = 7;
+    TEST_ASSERT_TRUE(parseSeparatorText(
+        R"({"id": "sep1", "x": 0, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+    TEST_ASSERT_EQUAL_UINT8(0, box.x);
+    TEST_ASSERT_TRUE(parseSeparatorText(
+        R"({"id": "sep1", "x": 255, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+    TEST_ASSERT_EQUAL_UINT8(255, box.x);
+}
+
+static void test_separator_rejects_x_out_of_range()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 256, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": -1, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+}
+
+static void test_separator_rejects_missing_x()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+}
+
+static void test_separator_rejects_x_as_text()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": "3", "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+}
+
+static void test_separator_rejects_size_0()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 0, "height": 1, "color": [10, 20, 30]})", box));
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 0, "color": [10, 20, 30]})", box));
+}
+
+static void test_separator_rejects_bad_color()
+{
+    SeparatorData box;
+    // dwie liczby, cztery liczby, liczba za duza, nie tablica
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20]})", box));
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30, 40]})", box));
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 256]})", box));
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 1, "color": "red"})", box));
+}
+
+static void test_separator_rejects_missing_id()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+}
+
+static void test_separator_id_length_limit()
+{
+    SeparatorData box;
+    // 31 znakow: miesci sie razem z '\0'
+    TEST_ASSERT_TRUE(parseSeparatorText(
+        R"({"id": "1234567890123456789012345678901", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+    TEST_ASSERT_EQUAL_STRING("1234567890123456789012345678901", box.id);
+    // 32 znaki: o jeden za duzo
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "12345678901234567890123456789012", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+}
+
+static void test_separator_keeps_old_data_on_error()
+{
+    SeparatorData box;
+    box.x = 7;
+    // zly jest dopiero ostatni element, wiec x i reszta zostaly juz przeczytane
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 300]})", box));
+    TEST_ASSERT_EQUAL_UINT8(7, box.x);
+    TEST_ASSERT_EQUAL_STRING("", box.id);
+}
+
+static void test_separator_rejects_non_object()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(parseSeparatorText("[]", box));
+    TEST_ASSERT_FALSE(parseSeparator(nullptr, box));
+}
+
+// ---------- dane systemowe ----------
+
+static void test_system_reads_all_fields()
+{
+    DisplayConf conf;
+    TEST_ASSERT_TRUE(parseSystemText(R"({"version": "v1.2.alpha", "xRes": 64, "yRes": 32})", conf));
+    TEST_ASSERT_EQUAL_STRING("v1.2.alpha", conf.version);
+    TEST_ASSERT_EQUAL_UINT16(64, conf.width);
+    TEST_ASSERT_EQUAL_UINT16(32, conf.height);
+}
+
+static void test_system_accepts_res_above_255()
+{
+    DisplayConf conf;
+    TEST_ASSERT_TRUE(parseSystemText(R"({"version": "v1", "xRes": 256, "yRes": 65535})", conf));
+    TEST_ASSERT_EQUAL_UINT16(256, conf.width);
+    TEST_ASSERT_EQUAL_UINT16(65535, conf.height);
+}
+
+static void test_system_rejects_missing_field()
+{
+    DisplayConf conf;
+    TEST_ASSERT_FALSE(parseSystemText(R"({"xRes": 64, "yRes": 32})", conf));
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "v1", "yRes": 32})", conf));
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "v1", "xRes": 64})", conf));
+}
+
+static void test_system_rejects_xres_0()
+{
+    DisplayConf conf;
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "v1", "xRes": 0, "yRes": 32})", conf));
+}
+
+static void test_system_rejects_yres_0()
+{
+    DisplayConf conf;
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "v1", "xRes": 64, "yRes": 0})", conf));
+}
+
+static void test_system_rejects_res_out_of_range()
+{
+    DisplayConf conf;
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "v1", "xRes": 65536, "yRes": 32})", conf));
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "v1", "xRes": 64, "yRes": -1})", conf));
+}
+
+static void test_system_rejects_version_as_number()
+{
+    DisplayConf conf;
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": 1, "xRes": 64, "yRes": 32})", conf));
+}
+
+static void test_system_version_length_limit()
+{
+    DisplayConf conf;
+    // 15 znakow przechodzi, 16 juz nie (miejsce na '\0')
+    TEST_ASSERT_TRUE(parseSystemText(R"({"version": "123456789012345", "xRes": 64, "yRes": 32})", conf));
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "1234567890123456", "xRes": 64, "yRes": 32})", conf));
+}
+
+static void test_system_keeps_old_data_on_error()
+{
+    DisplayConf conf;
+    conf.width = 7;
+    TEST_ASSERT_FALSE(parseSystemText(R"({"version": "v1", "xRes": 64, "yRes": 70000})", conf));
+    TEST_ASSERT_EQUAL_UINT16(7, conf.width);
+    TEST_ASSERT_EQUAL_STRING("", conf.version);
+}
+
+static void test_system_rejects_non_object()
+{
+    DisplayConf conf;
+    TEST_ASSERT_FALSE(parseSystemText("[]", conf));
+    TEST_ASSERT_FALSE(parseSystemData(nullptr, conf));
+}
+
+// ---------- uszkodzone i dziwne dane ----------
+// Tu tekst moze w ogole nie byc JSON-em: cJSON_Parse zwraca wtedy nullptr i parser ma go odrzucic.
+
+static const std::string goodSeparator =
+    R"({"id": "sep1", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})";
+static const std::string goodSystem = R"({"version": "v1.2.alpha", "xRes": 64, "yRes": 32})";
+
+static bool separatorFromRaw(const std::string& text, SeparatorData& box)
+{
+    cJSON* json = cJSON_Parse(text.c_str());
+    const bool ok = parseSeparator(json, box);
+    cJSON_Delete(json);
+    return ok;
+}
+
+static bool systemFromRaw(const std::string& text, DisplayConf& conf)
+{
+    cJSON* json = cJSON_Parse(text.c_str());
+    const bool ok = parseSystemData(json, conf);
+    cJSON_Delete(json);
+    return ok;
+}
+
+// Odrzucone przez oba parsery i stare dane nietkniete
+static void assertBothReject(const std::string& text)
+{
+    SeparatorData box;
+    box.x = 7;
+    TEST_ASSERT_FALSE_MESSAGE(separatorFromRaw(text, box), text.c_str());
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(7, box.x, text.c_str());
+
+    DisplayConf conf;
+    conf.width = 7;
+    TEST_ASSERT_FALSE_MESSAGE(systemFromRaw(text, conf), text.c_str());
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(7, conf.width, text.c_str());
+}
+
+static std::string replaced(std::string text, const std::string& from, const std::string& to)
+{
+    const size_t at = text.find(from);
+    TEST_ASSERT_TRUE_MESSAGE(at != std::string::npos, from.c_str());
+    return text.replace(at, from.size(), to);
+}
+
+static void test_edge_empty_input()
+{
+    for (const char* text : {"", " ", "\n\t  \r\n", "{}", "[]", "{ }"}) assertBothReject(text);
+}
+
+static void test_edge_json_but_not_object()
+{
+    for (const char* text : {"null", "true", "42", "\"tekst\"", "[1, 2, 3]", "[{}]"}) assertBothReject(text);
+}
+
+static void test_edge_unreadable_data()
+{
+    for (const char* text : {"\x01\x02\x03", "\xFF\xFE\xFA", "<html>404</html>", "kotek", "{\xFF\xFF}", "\x7F" "ELF"})
+        assertBothReject(text);
+}
+
+static void test_edge_damaged_braces()
+{
+    for (const char* text : {"{", "}", "}{", "{{}}", "{]", "[}"}) assertBothReject(text);
+    assertBothReject(goodSeparator.substr(1));   // bez pierwszego {
+    assertBothReject(goodSystem.substr(1));
+}
+
+static void test_edge_damaged_syntax()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "\"x\": 3", "\"x\" 3"), box));       // brak :
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "3, \"y\"", "3 \"y\""), box));       // brak ,
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "\"sep1\"", "\"sep1"), box));        // brak "
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "\"x\"", "x"), box));                // klucz bez ""
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "\"x\"", "'x'"), box));              // zle cudzyslowy
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "30]", "30"), box));                 // brak ]
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "30]}", "30],}"), box));             // przecinek na koncu
+}
+
+// Jak wiadomosc MQTT urwana w polowie: kazda mozliwa dlugosc
+static void test_edge_truncated_at_every_length()
+{
+    for (size_t length = 0; length < goodSeparator.size(); length++) assertBothReject(goodSeparator.substr(0, length));
+    for (size_t length = 0; length < goodSystem.size(); length++) assertBothReject(goodSystem.substr(0, length));
+}
+
+// Kazdy bajt podmieniony na kazda wartosc: parser nie moze sie wysypac,
+// a gdy odrzuca, nie moze ruszyc starych danych
+static void test_edge_every_byte_corrupted()
+{
+    for (size_t i = 0; i < goodSeparator.size(); i++)
+    {
+        for (int value = 0; value < 256; value++)
+        {
+            std::string text = goodSeparator;
+            text[i] = static_cast<char>(value);
+            SeparatorData box;
+            box.x = 77;
+            if (separatorFromRaw(text, box)) TEST_ASSERT_TRUE_MESSAGE(box.width >= 1 && box.height >= 1, text.c_str());
+            else TEST_ASSERT_EQUAL_UINT8_MESSAGE(77, box.x, text.c_str());
+        }
+    }
+    for (size_t i = 0; i < goodSystem.size(); i++)
+    {
+        for (int value = 0; value < 256; value++)
+        {
+            std::string text = goodSystem;
+            text[i] = static_cast<char>(value);
+            DisplayConf conf;
+            conf.width = 777;
+            if (!systemFromRaw(text, conf)) TEST_ASSERT_EQUAL_UINT16_MESSAGE(777, conf.width, text.c_str());
+        }
+    }
+}
+
+static void test_edge_weird_keys_are_not_matched()
+{
+    SeparatorData box;
+    for (const char* key : {"\"X\"", "\" x\"", "\"x \"", "\"\"", "\"x\\n\"", "\"\xC5\xBC\""})
+        TEST_ASSERT_FALSE_MESSAGE(separatorFromRaw(replaced(goodSeparator, "\"x\"", key), box), key);
+
+    DisplayConf conf;
+    for (const char* key : {"\"xres\"", "\"XRES\"", "\"xRes \"", "\"\""})
+        TEST_ASSERT_FALSE_MESSAGE(systemFromRaw(replaced(goodSystem, "\"xRes\"", key), conf), key);
+}
+
+static void test_edge_unknown_extra_keys_are_ignored()
+{
+    SeparatorData box;
+    TEST_ASSERT_TRUE(separatorFromRaw(
+        replaced(goodSeparator, "{", R"({"": 1, "🐱": null, "$%^ &*": {"x": 99}, "type": "separator", )"), box));
+    TEST_ASSERT_EQUAL_UINT8(3, box.x);   // nie 99 z zagniezdzonego obiektu
+}
+
+static void test_edge_wrong_types()
+{
+    SeparatorData box;
+    for (const char* bad : {"null", "true", "false", "\"3\"", "[]", "[3]", "{}"})
+    {
+        TEST_ASSERT_FALSE_MESSAGE(separatorFromRaw(replaced(goodSeparator, "\"x\": 3", std::string("\"x\": ") + bad), box), bad);
+        TEST_ASSERT_FALSE_MESSAGE(separatorFromRaw(replaced(goodSeparator, "\"height\": 1", std::string("\"height\": ") + bad), box), bad);
+    }
+    for (const char* bad : {"null", "true", "5", "[]", "{}"})
+        TEST_ASSERT_FALSE_MESSAGE(separatorFromRaw(replaced(goodSeparator, "\"sep1\"", bad), box), bad);
+    for (const char* bad : {"null", "[]", "{}", "[[10], 20, 30]", "[\"10\", 20, 30]", "[null, 20, 30]", "[-1, 20, 30]"})
+        TEST_ASSERT_FALSE_MESSAGE(separatorFromRaw(replaced(goodSeparator, "[10, 20, 30]", bad), box), bad);
+
+    DisplayConf conf;
+    for (const char* bad : {"null", "true", "\"64\"", "[64]", "{}"})
+        TEST_ASSERT_FALSE_MESSAGE(systemFromRaw(replaced(goodSystem, "64", bad), conf), bad);
+    for (const char* bad : {"null", "true", "1.2", "[]", "{}"})
+        TEST_ASSERT_FALSE_MESSAGE(systemFromRaw(replaced(goodSystem, "\"v1.2.alpha\"", bad), conf), bad);
+}
+
+static void test_edge_huge_numbers()
+{
+    SeparatorData box;
+    DisplayConf conf;
+    for (const char* huge : {"4294967299", "99999999999999999999", "-99999999999999999999", "1e999", "-1e999"})
+    {
+        TEST_ASSERT_FALSE_MESSAGE(separatorFromRaw(replaced(goodSeparator, "\"x\": 3", std::string("\"x\": ") + huge), box), huge);
+        TEST_ASSERT_FALSE_MESSAGE(systemFromRaw(replaced(goodSystem, "64", huge), conf), huge);
+    }
+}
+
+static void test_edge_very_long_text()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(separatorFromRaw(replaced(goodSeparator, "sep1", std::string(20000, 'a')), box));
+    DisplayConf conf;
+    TEST_ASSERT_FALSE(systemFromRaw(replaced(goodSystem, "v1.2.alpha", std::string(20000, 'a')), conf));
+}
+
+int main()
+{
+    UNITY_BEGIN();
+
+    RUN_TEST(test_separator_reads_all_fields);
+    RUN_TEST(test_separator_accepts_x_0_and_255);
+    RUN_TEST(test_separator_rejects_x_out_of_range);
+    RUN_TEST(test_separator_rejects_missing_x);
+    RUN_TEST(test_separator_rejects_x_as_text);
+    RUN_TEST(test_separator_rejects_size_0);
+    RUN_TEST(test_separator_rejects_bad_color);
+    RUN_TEST(test_separator_rejects_missing_id);
+    RUN_TEST(test_separator_id_length_limit);
+    RUN_TEST(test_separator_keeps_old_data_on_error);
+    RUN_TEST(test_separator_rejects_non_object);
+
+    RUN_TEST(test_system_reads_all_fields);
+    RUN_TEST(test_system_accepts_res_above_255);
+    RUN_TEST(test_system_rejects_missing_field);
+    RUN_TEST(test_system_rejects_xres_0);
+    RUN_TEST(test_system_rejects_yres_0);
+    RUN_TEST(test_system_rejects_res_out_of_range);
+    RUN_TEST(test_system_rejects_version_as_number);
+    RUN_TEST(test_system_version_length_limit);
+    RUN_TEST(test_system_keeps_old_data_on_error);
+    RUN_TEST(test_system_rejects_non_object);
+
+    RUN_TEST(test_edge_empty_input);
+    RUN_TEST(test_edge_json_but_not_object);
+    RUN_TEST(test_edge_unreadable_data);
+    RUN_TEST(test_edge_damaged_braces);
+    RUN_TEST(test_edge_damaged_syntax);
+    RUN_TEST(test_edge_truncated_at_every_length);
+    RUN_TEST(test_edge_every_byte_corrupted);
+    RUN_TEST(test_edge_weird_keys_are_not_matched);
+    RUN_TEST(test_edge_unknown_extra_keys_are_ignored);
+    RUN_TEST(test_edge_wrong_types);
+    RUN_TEST(test_edge_huge_numbers);
+    RUN_TEST(test_edge_very_long_text);
+
+    return UNITY_END();
+}

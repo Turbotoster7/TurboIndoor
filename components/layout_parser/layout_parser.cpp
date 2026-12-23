@@ -1,0 +1,54 @@
+#include "layout_parser.hpp"
+#include "cJSON.h"
+
+static bool readUint8(const cJSON* item, uint8_t& out, int min = 0){
+    if (!cJSON_IsNumber(item) || item->valueint < min || item->valueint > UINT8_MAX) { return false; }
+    out = static_cast<uint8_t>(item->valueint);
+    return true;
+}
+
+static bool readUint16(const cJSON* item, uint16_t& out, int min = 0){
+    if (!cJSON_IsNumber(item) || item->valueint < min || item->valueint > UINT16_MAX) { return false; }
+    out = static_cast<uint16_t>(item->valueint);
+    return true;
+}
+
+
+static bool readColor(const cJSON* item, std::array<uint8_t, 3>& out){
+    if (!cJSON_IsArray(item) || cJSON_GetArraySize(item) != 3) { return false; }
+    for (int i = 0; i < 3; i++){
+        if (!readUint8(cJSON_GetArrayItem(item, i), out[i])) { return false; }
+    }
+    return true;
+}
+
+bool parseSystemData(const cJSON* json, DisplayConf& conf){
+    DisplayConf temp{};
+    if (!cJSON_IsObject(json)) {return false;}
+    const auto syst = cJSON_GetObjectItemCaseSensitive(json, "version");
+    if(!cJSON_IsString(syst) || syst->valuestring == nullptr) {return false;}
+    const auto length = std::snprintf(temp.version, sizeof(temp.version), "%s", syst->valuestring);
+    if (length < 0 || length >= static_cast<int>(sizeof(temp.version))) { return false; }
+    if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "xRes"), temp.width)) {return false;}
+    if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "yRes"), temp.height)) {return false;}
+    return true;
+}
+
+bool parseSeparator(const cJSON* json, SeparatorData& box){
+    SeparatorData temp{};
+    if (!cJSON_IsObject(json)) { return false; }
+
+    const auto id = cJSON_GetObjectItemCaseSensitive(json, "id");
+    if (!cJSON_IsString(id) || id->valuestring == nullptr || id->valuestring == "") { return false; }
+    const auto length = std::snprintf(temp.id, sizeof(temp.id), "%s", id->valuestring);
+    if (length < 0 || length >= static_cast<int>(sizeof(temp.id))) { return false; }
+
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "x"), temp.x)) { return false; }
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "y"), temp.y)) { return false; }
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "width"), temp.width, 1)) { return false; }
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "height"), temp.height, 1)) { return false; }
+    if (!readColor(cJSON_GetObjectItemCaseSensitive(json, "color"), temp.color)) { return false; }
+
+    box = temp;
+    return true;
+}
