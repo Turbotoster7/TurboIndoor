@@ -5,14 +5,18 @@
 #include <array>
 #include "cJSON.h"
 
-struct SeparatorData
+struct BoxData
 {
     char id[32]{};
     uint8_t x{};
     uint8_t y{};
     uint8_t width{};
-    uint8_t height {};
-    std::array<uint8_t, 3> color{}; 
+    uint8_t height{};
+};
+
+struct SeparatorData : BoxData
+{
+    std::array<uint8_t, 3> color{};
 };
 
 struct DisplayConf
@@ -24,3 +28,4 @@ struct DisplayConf
 
 bool parseSeparator(const cJSON* json, SeparatorData& box);
 bool parseSystemData(const cJSON* json, DisplayConf& conf);
+bool parseTextData(const cJSON*, SeparatorData& box, char* text);

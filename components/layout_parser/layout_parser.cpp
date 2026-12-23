@@ -36,21 +36,24 @@ bool parseSystemData(const cJSON* json, DisplayConf& conf){
     return true;
 }
 
-bool parseSeparator(const cJSON* json, SeparatorData& box){
-    SeparatorData temp{};
+static bool readBox(const cJSON* json, BoxData& out){
     if (!cJSON_IsObject(json)) { return false; }
 
     const auto id = cJSON_GetObjectItemCaseSensitive(json, "id");
     if (!cJSON_IsString(id) || id->valuestring == nullptr || id->valuestring[0] == '\0') { return false; }
-    const auto length = std::snprintf(temp.id, sizeof(temp.id), "%s", id->valuestring);
-    if (length < 0 || length >= static_cast<int>(sizeof(temp.id))) { return false; }
+    const auto length = std::snprintf(out.id, sizeof(out.id), "%s", id->valuestring);
+    if (length < 0 || length >= static_cast<int>(sizeof(out.id))) { return false; }
 
-    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "x"), temp.x)) { return false; }
-    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "y"), temp.y)) { return false; }
-    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "width"), temp.width, 1)) { return false; }
-    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "height"), temp.height, 1)) { return false; }
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "x"), out.x)) { return false; }
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "y"), out.y)) { return false; }
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "width"), out.width, 1)) { return false; }
+    return readUint8(cJSON_GetObjectItemCaseSensitive(json, "height"), out.height, 1);
+}
+
+bool parseSeparator(const cJSON* json, SeparatorData& box){
+    SeparatorData temp{};
+    if (!readBox(json, temp)) { return false; }
     if (!readColor(cJSON_GetObjectItemCaseSensitive(json, "color"), temp.color)) { return false; }
-
     box = temp;
     return true;
 }
