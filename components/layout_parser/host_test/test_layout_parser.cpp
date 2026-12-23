@@ -529,6 +529,97 @@ static void test_text_rejects_non_object()
 
 
 
+// ---------- obrazek ----------
+
+static bool parseImageText(const std::string& text, IconData& box)
+{
+    cJSON* json = cJSON_Parse(text.c_str());
+    TEST_ASSERT_NOT_NULL_MESSAGE(json, "literowka w JSON-ie w tescie");
+    const bool ok = parseImage(json, box);
+    cJSON_Delete(json);
+    return ok;
+}
+
+static std::string imageJson(int width, int height, const std::string& pixels)
+{
+    return R"({"id":"img","x":3,"y":4,"width":)" + std::to_string(width) +
+           R"(,"height":)" + std::to_string(height) + R"(,"pixels":")" + pixels + R"("})";
+}
+
+static void assertPixel(const IconData& box, size_t index, uint8_t r, uint8_t g, uint8_t b)
+{
+    TEST_ASSERT_LESS_THAN(box.pixels.size(), index);
+    TEST_ASSERT_EQUAL_UINT8(r, box.pixels[index][0]);
+    TEST_ASSERT_EQUAL_UINT8(g, box.pixels[index][1]);
+    TEST_ASSERT_EQUAL_UINT8(b, box.pixels[index][2]);
+}
+
+// AAAA = czarny, /wAA = czerwony, AP8A = zielony, AAD/ = niebieski, //// = bialy
+static void test_image_reads_all_fields()
+{
+    IconData box;
+    TEST_ASSERT_TRUE(parseImageText(imageJson(3, 2, "/wAAAP8AAAD/////AAAAECAw"), box));
+    TEST_ASSERT_EQUAL_STRING("img", box.id);
+    TEST_ASSERT_EQUAL_UINT8(3, box.x);
+    TEST_ASSERT_EQUAL_UINT8(4, box.y);
+    TEST_ASSERT_EQUAL_UINT8(3, box.width);
+    TEST_ASSERT_EQUAL_UINT8(2, box.height);
+    TEST_ASSERT_EQUAL_size_t(6, box.pixels.size());
+    assertPixel(box, 0, 255, 0, 0);
+    assertPixel(box, 1, 0, 255, 0);
+    assertPixel(box, 2, 0, 0, 255);
+    assertPixel(box, 3, 255, 255, 255);
+    assertPixel(box, 4, 0, 0, 0);
+    assertPixel(box, 5, 16, 32, 48);
+}
+
+static void test_image_full_screen()
+{
+    std::string pixels;
+    for (int i = 0; i < 64 * 64; i++) pixels += "/wAA";
+    IconData box;
+    TEST_ASSERT_TRUE(parseImageText(imageJson(64, 64, pixels), box));
+    TEST_ASSERT_EQUAL_size_t(64 * 64, box.pixels.size());
+    assertPixel(box, 0, 255, 0, 0);
+    assertPixel(box, 64 * 64 - 1, 255, 0, 0);
+}
+
+static void test_image_rejects_wrong_length()
+{
+    IconData box;
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, ""), box));
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "/wAA"), box));
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "/wAA//8="), box));       // brakuje 1 bajtu
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "/wAA////AA=="), box));   // 1 bajt za duzo
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "/wAA////AAAA"), box));
+}
+
+static void test_image_rejects_wrong_character()
+{
+    IconData box;
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "#wAA////"), box));
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "/wAA//#/"), box));
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "/wAA////#"), box));
+}
+
+static void test_image_rejects_missing_or_wrong_pixels()
+{
+    IconData box;
+    TEST_ASSERT_FALSE(parseImageText(R"({"id":"img","x":0,"y":0,"width":1,"height":1})", box));
+    TEST_ASSERT_FALSE(parseImageText(R"({"id":"img","x":0,"y":0,"width":1,"height":1,"pixels":123})", box));
+    TEST_ASSERT_FALSE(parseImageText(R"({"id":"img","x":0,"y":0,"width":1,"height":1,"pixels":[255,0,0]})", box));
+}
+
+static void test_image_keeps_old_data_on_error()
+{
+    IconData box;
+    TEST_ASSERT_TRUE(parseImageText(imageJson(1, 1, "/wAA"), box));
+    TEST_ASSERT_FALSE(parseImageText(imageJson(2, 1, "AAAA//#/"), box));
+    TEST_ASSERT_EQUAL_UINT8(1, box.width);
+    TEST_ASSERT_EQUAL_size_t(1, box.pixels.size());
+    assertPixel(box, 0, 255, 0, 0);
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -581,6 +672,13 @@ int main()
     RUN_TEST(test_edge_very_long_text);
 
     RUN_TEST(test_separator_rejects_empty_id);
+
+    RUN_TEST(test_image_reads_all_fields);
+    RUN_TEST(test_image_full_screen);
+    RUN_TEST(test_image_rejects_wrong_length);
+    RUN_TEST(test_image_rejects_wrong_character);
+    RUN_TEST(test_image_rejects_missing_or_wrong_pixels);
+    RUN_TEST(test_image_keeps_old_data_on_error);
 
     return UNITY_END();
 }
