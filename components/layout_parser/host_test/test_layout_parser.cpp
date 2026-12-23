@@ -388,6 +388,13 @@ static void test_edge_very_long_text()
     TEST_ASSERT_FALSE(systemFromRaw(replaced(goodSystem, "v1.2.alpha", std::string(20000, 'a')), conf));
 }
 
+static void test_separator_rejects_empty_id()
+{
+    SeparatorData box;
+    TEST_ASSERT_FALSE(parseSeparatorText(
+        R"({"id": "", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -427,6 +434,8 @@ int main()
     RUN_TEST(test_edge_wrong_types);
     RUN_TEST(test_edge_huge_numbers);
     RUN_TEST(test_edge_very_long_text);
+
+    RUN_TEST(test_separator_rejects_empty_id);
 
     return UNITY_END();
 }

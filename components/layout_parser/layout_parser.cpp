@@ -1,5 +1,6 @@
 #include "layout_parser.hpp"
 #include "cJSON.h"
+#include <cstdio>
 
 static bool readUint8(const cJSON* item, uint8_t& out, int min = 0){
     if (!cJSON_IsNumber(item) || item->valueint < min || item->valueint > UINT8_MAX) { return false; }
@@ -40,7 +41,7 @@ bool parseSeparator(const cJSON* json, SeparatorData& box){
     if (!cJSON_IsObject(json)) { return false; }
 
     const auto id = cJSON_GetObjectItemCaseSensitive(json, "id");
-    if (!cJSON_IsString(id) || id->valuestring == nullptr || id->valuestring == "") { return false; }
+    if (!cJSON_IsString(id) || id->valuestring == nullptr || id->valuestring[0] == '\0') { return false; }
     const auto length = std::snprintf(temp.id, sizeof(temp.id), "%s", id->valuestring);
     if (length < 0 || length >= static_cast<int>(sizeof(temp.id))) { return false; }
 
