@@ -8,7 +8,8 @@ idf_component_register(
         "network/mqtt.cpp"
         "network/weather.cpp"
         "device/memory.cpp"
-        "display/display.cpp"
+        "display/display.cpp" 
+        "display/blocks/blocks.cpp"
         "display/parseLayout/layout.cpp"
     INCLUDE_DIRS "."
     PRIV_REQUIRES

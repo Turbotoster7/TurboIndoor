@@ -7,7 +7,7 @@ class Box {
 public:
     virtual ~Box() = default;
     virtual void draw(Display& display) const = 0;
-    virtual esp_err_t fromJson(const cJSON* json) = 0;
+    virtual esp_err_t fromJson(const cJSON* json);
 
 protected:
     int x{};
