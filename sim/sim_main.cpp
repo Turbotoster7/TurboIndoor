@@ -20,6 +20,7 @@
 
 #include "esp_log.h"
 #include "turbo_sim.h"
+#include "display/blocks/blocks.hpp"
 
 #include "display/bitmaps/font4x6.hpp"
 #include "display/bitmaps/font5x7.hpp"
@@ -34,13 +35,29 @@ constexpr const char* kTag = "sim";
 
 const fonts::Font* currentFont = &fonts::font5x7;
 Color currentColor{103, 210, 226};
+void drawSeparatorFromJson()
+{
+    const char* text = R"({"id":"line1","x":4,"y":25,"width":56,"height":1,"color":[255,0,0]})";
+
+    cJSON* json = cJSON_Parse(text);
+    SeparatorData data;
+    const bool ok = parseSeparator(json, data);
+    cJSON_Delete(json);          // data ma już swoją kopię
+
+    if (!ok) {
+        ESP_LOGE(kTag, "separator rejected");
+        return;
+    }
+    SeparatorBox(data).draw(display);
+}
+
 
 void drawDemo()
 {
     display.clearScreen();
     display.drawText(4, 4, 60, 10, "TURBO", fonts::font5x7, {103, 210, 226});
     display.drawText(4, 14, 60, 10, "INDOOR", fonts::font5x7, {232, 163, 61});
-    display.fillRect(4, 25, 56, 1, {31, 43, 74});
+    drawSeparatorFromJson();
     display.drawText(4, 30, 60, 16, "\xE2\x99\xA5", fonts::fontRainyHearts, {255, 90, 130});   // ♥
     display.drawText(4, 48, 60, 8, "zażółć", fonts::font4x6, {166, 179, 203});
 }

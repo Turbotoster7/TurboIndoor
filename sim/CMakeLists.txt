@@ -27,17 +27,20 @@ set(TURBO_SIM_HUB75_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../managed_components/espho
 add_subdirectory("${TURBO_SIM_SDK}" turbo_sim)
 
 set(MAIN "${CMAKE_CURRENT_SOURCE_DIR}/../main")
+set(PARSER "${CMAKE_CURRENT_SOURCE_DIR}/../components/layout_parser")
 add_executable(turboindoor-sim
     sim_main.cpp
     "${MAIN}/display/display.cpp"
     "${MAIN}/display/parseLayout/layout.cpp"
     "${MAIN}/display/blocks/blocks.cpp"
+    "${PARSER}/layout_parser.cpp"
 )
 target_include_directories(turboindoor-sim PRIVATE
     "${MAIN}"
     "${MAIN}/display"
     "${MAIN}/display/parseLayout"
     "${MAIN}/display/blocks"
+    "${PARSER}/include"
 )
 target_link_libraries(turboindoor-sim PRIVATE turbo_sim::sim turbo_sim::hub75 turbo_sim::cjson)
 turbo_sim_app(turboindoor-sim)
