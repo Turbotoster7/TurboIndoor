@@ -2,6 +2,7 @@
 #include <cstdio>
 #include "display/display.hpp"
 #include "layout_parser.hpp"
+#include "display/bitmaps/fonts.hpp"
 
 class Box {
 public:
@@ -38,5 +39,20 @@ class SeparatorBox : public Box
         void draw(Display& display) const override;
 
     private:
+        Color color;
+};
+
+class TextBox : public Box
+{
+    public:
+        explicit TextBox(const TextData& box);
+        void draw(Display& display) const override;
+        // only for future tests
+        const char* getText() const {return text;}
+        const fonts::Font getFont() const {return font;}
+
+    private:
+        char text [128]{};
+        fonts::Font font{};
         Color color;
 };
