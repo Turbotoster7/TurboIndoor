@@ -8,12 +8,26 @@ void setUp() {}
 void tearDown() {}
 
 // ---------- pomocnicy: tekst -> cJSON -> parser -> sprzatanie ----------
+/**
+ * Message:
+ * 
+ */
+
 
 static bool parseSeparatorText(const char* text, SeparatorData& box)
 {
     cJSON* json = cJSON_Parse(text);
     TEST_ASSERT_NOT_NULL_MESSAGE(json, "literowka w JSON-ie w tescie");
     const bool ok = parseSeparator(json, box);
+    cJSON_Delete(json);
+    return ok;
+}
+
+static bool parseTextText(const char* text, TextData& box)
+{
+    cJSON* json = cJSON_Parse(text);
+    TEST_ASSERT_NOT_NULL_MESSAGE(json, "literowka w JSON-ie w tescie");
+    const bool ok = parseText(json, box);
     cJSON_Delete(json);
     return ok;
 }
@@ -395,9 +409,140 @@ static void test_separator_rejects_empty_id()
         R"({"id": "", "x": 3, "y": 12, "width": 40, "height": 1, "color": [10, 20, 30]})", box));
 }
 
+// ====================== TEXT BOX TESTS ======================
+static void test_text_normal()
+{
+    TextData box;
+    TEST_ASSERT_TRUE(parseTextText(
+        R"({"id":"title","x":4,"y":4,"width":60,"height":10,"color":[103,210,226],"text":"TURBO","font":"font5x7"})", box));
+}
+
+static void test_text_normal_polish()
+{
+    TextData box;
+    TEST_ASSERT_TRUE(parseTextText(
+        R"({"id":"pl","x":4,"y":48,"width":60,"height":8,"color":[166,179,203],"text":"zażółć","font":"font4x6"})", box));
+}
+
+static void test_text_empty(){
+    TextData box;
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","x":4,"y":4,"width":60,"height":10,"color":[1,2,3],"font":"font5x7"})", box));
+}
+
+static std::string textJson(const std::string& text, const std::string& font)
+{
+    return R"({"id":"title","x":4,"y":5,"width":60,"height":10,"color":[103,210,226],"text":")" + text +
+           R"(","font":")" + font + R"("})";
+}
+
+static void test_text_reads_all_fields()
+{
+    TextData box;
+    TEST_ASSERT_TRUE(parseTextText(textJson("TURBO", "font5x7").c_str(), box));
+    TEST_ASSERT_EQUAL_STRING("title", box.id);
+    TEST_ASSERT_EQUAL_UINT8(4, box.x);
+    TEST_ASSERT_EQUAL_UINT8(5, box.y);
+    TEST_ASSERT_EQUAL_UINT8(60, box.width);
+    TEST_ASSERT_EQUAL_UINT8(10, box.height);
+    TEST_ASSERT_EQUAL_UINT8(103, box.color[0]);
+    TEST_ASSERT_EQUAL_UINT8(210, box.color[1]);
+    TEST_ASSERT_EQUAL_UINT8(226, box.color[2]);
+    TEST_ASSERT_EQUAL_STRING("TURBO", box.text);
+    TEST_ASSERT_EQUAL_STRING("font5x7", box.font);
+}
+
+static void test_text_rejects_empty_text_or_font()
+{
+    TextData box;
+    TEST_ASSERT_FALSE(parseTextText(textJson("", "font5x7").c_str(), box));
+    TEST_ASSERT_FALSE(parseTextText(textJson("TURBO", "").c_str(), box));
+}
+
+static void test_text_rejects_missing_field()
+{
+    TextData box;
+    // brak text
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","x":4,"y":5,"width":60,"height":10,"color":[1,2,3],"font":"font5x7"})", box));
+    // brak font
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","x":4,"y":5,"width":60,"height":10,"color":[1,2,3],"text":"TURBO"})", box));
+    // brak color
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","x":4,"y":5,"width":60,"height":10,"text":"TURBO","font":"font5x7"})", box));
+    // brak x (wspolna czesc, readBox)
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","y":5,"width":60,"height":10,"color":[1,2,3],"text":"TURBO","font":"font5x7"})", box));
+}
+
+static void test_text_rejects_wrong_types()
+{
+    TextData box;
+    // text jako liczba
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","x":4,"y":5,"width":60,"height":10,"color":[1,2,3],"text":123,"font":"font5x7"})", box));
+    // font jako liczba
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","x":4,"y":5,"width":60,"height":10,"color":[1,2,3],"text":"TURBO","font":5})", box));
+    // kolor ma tylko 2 liczby
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"t","x":4,"y":5,"width":60,"height":10,"color":[1,2],"text":"TURBO","font":"font5x7"})", box));
+}
+
+static void test_text_length_limits()
+{
+    TextData box;
+    // najdluzszy, ktory sie miesci: rozmiar bufora minus 1 na '\0'
+    const std::string maxText(sizeof(box.text) - 1, 'a');
+    const std::string maxFont(sizeof(box.font) - 1, 'f');
+
+    TEST_ASSERT_TRUE(parseTextText(textJson(maxText, maxFont).c_str(), box));
+    TEST_ASSERT_EQUAL_STRING(maxText.c_str(), box.text);
+    TEST_ASSERT_EQUAL_STRING(maxFont.c_str(), box.font);
+
+    // o jeden znak za duzo
+    TEST_ASSERT_FALSE(parseTextText(textJson(maxText + "a", "font5x7").c_str(), box));
+    TEST_ASSERT_FALSE(parseTextText(textJson("TURBO", maxFont + "f").c_str(), box));
+}
+
+static void test_text_keeps_old_data_on_error()
+{
+    TextData box;
+    TEST_ASSERT_TRUE(parseTextText(textJson("TURBO", "font5x7").c_str(), box));
+    // id, x i text sa dobre, dopiero font jest zly
+    TEST_ASSERT_FALSE(parseTextText(
+        R"({"id":"new","x":50,"y":5,"width":60,"height":10,"color":[1,2,3],"text":"NEW","font":""})", box));
+    TEST_ASSERT_EQUAL_STRING("title", box.id);
+    TEST_ASSERT_EQUAL_UINT8(4, box.x);
+    TEST_ASSERT_EQUAL_UINT8(103, box.color[0]);
+    TEST_ASSERT_EQUAL_STRING("TURBO", box.text);
+    TEST_ASSERT_EQUAL_STRING("font5x7", box.font);
+}
+
+static void test_text_rejects_non_object()
+{
+    TextData box;
+    TEST_ASSERT_FALSE(parseText(nullptr, box));
+    TEST_ASSERT_FALSE(parseTextText("[1, 2, 3]", box));
+}
+
+
+
 int main()
 {
     UNITY_BEGIN();
+    RUN_TEST(test_text_normal);
+    RUN_TEST(test_text_normal_polish);
+    RUN_TEST(test_text_empty);
+    RUN_TEST(test_text_reads_all_fields);
+    RUN_TEST(test_text_rejects_empty_text_or_font);
+    RUN_TEST(test_text_rejects_missing_field);
+    RUN_TEST(test_text_rejects_wrong_types);
+    RUN_TEST(test_text_length_limits);
+    RUN_TEST(test_text_keeps_old_data_on_error);
+    RUN_TEST(test_text_rejects_non_object);
+
 
     RUN_TEST(test_separator_reads_all_fields);
     RUN_TEST(test_separator_accepts_x_0_and_255);
