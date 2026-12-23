@@ -4,6 +4,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <cstring>
 
 static bool readUint8(const cJSON* item, uint8_t& out, int min = 0){
     if (!cJSON_IsNumber(item) || item->valueint < min || item->valueint > UINT8_MAX) { return false; }
@@ -117,7 +118,7 @@ bool parseImage(const cJSON* json, IconData& box){
     if(!readBox(json, temp)) return false;
     const cJSON* pixels = cJSON_GetObjectItemCaseSensitive(json, "pixels");
     if (!cJSON_IsString(pixels)) return false;
-
+    if (std::strlen(pixels->valuestring) < temp.width * temp.height * 4u) return false;
     temp.pixels.resize(temp.width * temp.height);
     if (!decodeBase64(pixels->valuestring, temp.pixels)) return false;
 

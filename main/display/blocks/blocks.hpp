@@ -1,5 +1,7 @@
 #pragma once
+#include <array>
 #include <cstdio>
+#include <vector>
 #include "display/display.hpp"
 #include "layout_parser.hpp"
 #include "display/bitmaps/fonts.hpp"
@@ -55,4 +57,14 @@ class TextBox : public Box
         char text [128]{};
         fonts::Font font{};
         Color color;
+};
+
+class IconBox : public Box
+{
+    public:
+        explicit IconBox(const IconData& data);
+        void draw(Display& display) const override;
+
+    private:
+        std::vector<std::array<uint8_t, 3>> pixels;   // R, G, B, row by row
 };

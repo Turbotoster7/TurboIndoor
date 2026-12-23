@@ -47,3 +47,24 @@ void TextBox::draw(Display& display) const
     uint16_t height = getHeight();
     display.drawText(x, y, width, height, text, font, color);
 }
+
+
+// iconBox
+IconBox::IconBox(const IconData& data) : Box(data), pixels(data.pixels) {}
+
+void IconBox::draw(Display& display) const
+{
+    uint16_t x = getX();
+    uint16_t y = getY();
+    uint16_t width = getWidth();
+    uint16_t height = getHeight();
+    if (pixels.size() != static_cast<size_t>(width) * height) return;   // data not from parseImage
+    for (uint16_t row = 0; row < height; row++)
+    {
+        for (uint16_t col = 0; col < width; col++)
+        {
+            const auto& pixel = pixels[row * width + col];
+            display.drawPixel(x + col, y + row, Color{pixel[0], pixel[1], pixel[2]});
+        }
+    }
+}
