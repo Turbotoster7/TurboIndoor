@@ -29,8 +29,9 @@ bool parseSystemData(const cJSON* json, DisplayConf& conf){
     if(!cJSON_IsString(syst) || syst->valuestring == nullptr) {return false;}
     const auto length = std::snprintf(temp.version, sizeof(temp.version), "%s", syst->valuestring);
     if (length < 0 || length >= static_cast<int>(sizeof(temp.version))) { return false; }
-    if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "xRes"), temp.width)) {return false;}
-    if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "yRes"), temp.height)) {return false;}
+    if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "xRes"), temp.width, 1)) {return false;}
+    if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "yRes"), temp.height, 1)) {return false;}
+    conf = temp;
     return true;
 }
 
