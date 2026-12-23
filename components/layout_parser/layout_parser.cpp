@@ -2,6 +2,8 @@
 #include "cJSON.h"
 #include <cstdio>
 #include <span>
+#include <string_view>
+#include <utility>
 
 static bool readUint8(const cJSON* item, uint8_t& out, int min = 0){
     if (!cJSON_IsNumber(item) || item->valueint < min || item->valueint > UINT8_MAX) { return false; }
@@ -29,6 +31,39 @@ static bool readColor(const cJSON* item, std::array<uint8_t, 3>& out){
         if (!readUint8(cJSON_GetArrayItem(item, i), out[i])) { return false; }
     }
     return true;
+}
+
+static int b64toInt(char c)
+{
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+static bool decodeBase64(std::string_view text, std::vector<std::array<uint8_t, 3>>& pixels)
+{
+    size_t n = 0;
+    uint32_t buffer = 0;
+    int bitsCollected = 0;
+    for (auto s : text)
+    {
+        if (s == '=' || s == ' ' || s == '\n' || s == '\r') continue;
+        int val = b64toInt(s);
+        if (val < 0) return false;
+        buffer = (buffer << 6) | val;
+        bitsCollected += 6;
+        if (bitsCollected >= 8)
+        {
+            bitsCollected -= 8;
+            if (n >= pixels.size() * 3) return false;
+            pixels[n / 3][n % 3] = static_cast<uint8_t>(buffer >> bitsCollected);
+            n++;
+        }
+    }
+    return n == pixels.size() * 3;
 }
 
 bool parseSystemData(const cJSON* json, DisplayConf& conf){
@@ -76,3 +111,17 @@ bool parseText(const cJSON* json, TextData& box){
     return true;
 
 }
+
+bool parseImage(const cJSON* json, IconData& box){
+    IconData temp;
+    if(!readBox(json, temp)) return false;
+    const cJSON* pixels = cJSON_GetObjectItemCaseSensitive(json, "pixels");
+    if (!cJSON_IsString(pixels)) return false;
+
+    temp.pixels.resize(temp.width * temp.height);
+    if (!decodeBase64(pixels->valuestring, temp.pixels)) return false;
+
+    box = std::move(temp);
+    return true;
+
+};
