@@ -23,6 +23,7 @@ idf_component_register(
         lwip
         nvs_flash
         spi_flash
+        layout_parser
 )
 
 # turbo_helper only if the top CMakeLists.txt found it (main.cpp checks with __has_include)
