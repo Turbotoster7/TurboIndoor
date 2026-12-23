@@ -19,6 +19,13 @@ struct SeparatorData : BoxData
     std::array<uint8_t, 3> color{};
 };
 
+struct TextData : BoxData
+{
+    std::array<uint8_t, 3> color{};
+    char font[64]{};
+    char text[128]{};
+};
+
 struct DisplayConf
 {
     char version[16]{};
@@ -28,4 +35,4 @@ struct DisplayConf
 
 bool parseSeparator(const cJSON* json, SeparatorData& box);
 bool parseSystemData(const cJSON* json, DisplayConf& conf);
-bool parseTextData(const cJSON*, SeparatorData& box, char* text);
+bool parseText(const cJSON*, TextData& box);
