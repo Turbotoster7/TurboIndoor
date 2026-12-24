@@ -17,6 +17,10 @@ class MqttHandler
         esp_mqtt_client_config_t config{};
         static constexpr const char *TAG = "[MQTT]";
         static void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
+
+        /** Wi-Fi got an IP address: the first time this starts the client */
+        static void onGotIp(void* arg, esp_event_base_t base, int32_t id, void* data);
+        bool started = false;
         
         /** making the message from the parts MQTT_EVNT_DATA */
         static constexpr size_t kMaxMessageSize = 20 * 1024;

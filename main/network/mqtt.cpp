@@ -7,6 +7,8 @@
 #include <string>
 #include <string.h>
 #include "esp_system.h"
+#include "esp_crt_bundle.h"
+#include "esp_netif.h"
 
 MqttHandler mqtt;
 
@@ -19,13 +21,23 @@ esp_err_t MqttHandler::init()
     config.broker.address.port = port; // used only when brokerURL has no port
     config.credentials.username = brokerUser;
     config.credentials.authentication.password = brokerPass;
-
+    config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
     client = esp_mqtt_client_init(&config);
     ESP_RETURN_ON_FALSE(client, ESP_ERR_NO_MEM, TAG, "mqtt init failed");
     ESP_RETURN_ON_ERROR(
         esp_mqtt_client_register_event(client, MQTT_EVENT_ANY, &MqttHandler::onEvent, this),
         TAG, "Registering MQTT event handler failed");
+    ESP_RETURN_ON_ERROR(
+        esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &MqttHandler::onGotIp, this, nullptr),
+        TAG, "Registering IP event handler failed");
     return ESP_OK;
+}
+
+void MqttHandler::onGotIp(void* arg, esp_event_base_t base, int32_t id, void* data)
+{
+    auto* self = static_cast<MqttHandler*>(arg);
+    if (self->started) return; // when Wi-Fi comes back, the client reconnects by itself
+    self->started = (self->start() == ESP_OK);
 }
 
 esp_err_t MqttHandler::start()
@@ -36,7 +48,6 @@ esp_err_t MqttHandler::start()
 }
 
 bool MqttHandler::isConnected() { return connected;}
-
 
 // mqtt methods
 

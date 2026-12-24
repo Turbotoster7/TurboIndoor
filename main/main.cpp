@@ -32,11 +32,9 @@ extern "C" void app_main(void)
 
     std::string ssid = memory.getWifiSSID();
     std::string password = memory.getWifiPassword();
+    // Before wifi.connect(): MQTT starts by itself when Wi-Fi gets an IP address
+    ESP_ERROR_CHECK_WITHOUT_ABORT(mqtt.init());
     wifi.connect(ssid, password);
-    if (mqtt.init() == ESP_OK)
-    {
-        mqtt.start();
-    }
     display.init(100, kPanelsx, kPanelsy);
     
 }
