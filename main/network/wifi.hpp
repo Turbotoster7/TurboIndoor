@@ -23,7 +23,9 @@ class WifiDriver
         static constexpr EventBits_t SCAN_RUNNING_BIT = BIT2;
         static constexpr EventBits_t SCAN_DONE_BIT = BIT3;
         static constexpr EventBits_t SCAN_FAIL_BIT = BIT4;
-
+        static constexpr uint32_t    scanReconnect = 256000;// in seconds 
+        uint64_t startMills {};
+        uint64_t currentMills {};
 
         std::string ssid = "";
         std::string password = "";
@@ -45,7 +47,7 @@ class WifiDriver
         bool testConnection() const;
 
         bool connect(const std::string& new_ssid, const std::string& new_password);
-
+        bool reconnect();
         // scan networks
         esp_err_t scanNetworks();
         bool isScanDone() const;

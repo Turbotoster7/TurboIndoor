@@ -129,10 +129,10 @@ bool WifiDriver::connect(const std::string& new_ssid, const std::string& new_pas
     std::memcpy(config.sta.password, new_password.data(), new_password.size());
     config.sta.threshold.authmode = new_password.empty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
 
+    if (connecting.exchange(true)) return false;
     ssid = new_ssid;
     password = new_password;
 
-    connecting = true;
     retries = 0;
     xEventGroupClearBits(events, CONNECTED_BIT | FAIL_BIT);
 
@@ -161,6 +161,13 @@ bool WifiDriver::connect(const std::string& new_ssid, const std::string& new_pas
         esp_wifi_disconnect(); // stop an attempt that is still running after the timeout
     }
     return connected;
+}
+
+bool WifiDriver::reconnect()
+{
+    if (testConnection()) return true;      
+    if (ssid.empty()) return false;     
+    return connect(getSSID(), getPassword());
 }
 
 esp_err_t WifiDriver::scanNetworks()

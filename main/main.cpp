@@ -36,5 +36,11 @@ extern "C" void app_main(void)
     ESP_ERROR_CHECK_WITHOUT_ABORT(mqtt.init());
     wifi.connect(ssid, password);
     display.init(100, kPanelsx, kPanelsy);
+
+    while (true)
+    {
+        vTaskDelay(pdMS_TO_TICKS(30 * 1000));
+        wifi.reconnect();
+    }
     
 }
