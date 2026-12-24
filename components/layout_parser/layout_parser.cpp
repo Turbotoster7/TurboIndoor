@@ -18,6 +18,24 @@ static bool readUint16(const cJSON* item, uint16_t& out, int min = 0){
     return true;
 }
 
+static bool readUint32(const cJSON* item, uint32_t& out, int min = 0){
+    if (!cJSON_IsNumber(item) || item->valuedouble < min || item->valuedouble > UINT32_MAX) { return false; }
+    out = static_cast<uint32_t>(item->valuedouble);
+    return true;
+}
+
+static bool readInt32(const cJSON* item, int32_t& out){
+    if (!cJSON_IsNumber(item) || item->valuedouble > INT32_MAX || item->valuedouble < INT32_MIN)  { return false; }
+    out = static_cast<int32_t>(item->valuedouble);
+    return true;
+}
+
+static bool readFloat(const cJSON* item, float& out){
+    if(!cJSON_IsNumber(item)) return false;
+    out = static_cast<float> (item->valuedouble);
+    return true;
+}
+
 // its being used since the text box enter, because of rush development
 static bool readText(const cJSON* item, std::span<char> out){
     if (!cJSON_IsString(item) || item->valuestring == nullptr || item->valuestring[0] == '\0') { return false; }
@@ -126,3 +144,42 @@ bool parseImage(const cJSON* json, IconData& box){
     return true;
 
 };
+
+// OpenWeather One Call 4.0, /onecall/current with units=metric
+bool parseWeather(const cJSON* json, WeatherData& data)
+{
+    const cJSON* now = cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(json, "data"), 0);
+    if (!cJSON_IsObject(now)) return false;   // e.g. {"cod":401,...}
+    const auto field = [now](const char* name) { return cJSON_GetObjectItemCaseSensitive(now, name); };
+
+    WeatherData temp{};
+    // no weather without these
+    if (!readFloat(field("temp"), temp.temp)) return false;
+    if (!readUint16(field("pressure"), temp.pressure)) return false;
+    if (!readUint8(field("humidity"), temp.humidity)) return false;
+
+    // the rest may be missing in the reply, then it stays 0 or empty
+    readFloat(field("uvi"), temp.uvi);
+    readFloat(field("feels_like"), temp.feelsLike);
+    readFloat(field("dew_point"), temp.dewPoint);
+    readFloat(field("wind_speed"), temp.windSpeed);
+    readFloat(field("wind_gust"), temp.windGust);
+    readUint16(field("wind_deg"), temp.windDeg);
+    readUint16(field("visibility"), temp.visibility);
+    readUint8(field("clouds"), temp.clouds);
+    readFloat(cJSON_GetObjectItemCaseSensitive(field("rain"), "1h"), temp.rain1h);
+    readFloat(cJSON_GetObjectItemCaseSensitive(field("snow"), "1h"), temp.snow1h);
+
+    readUint32(field("dt"), temp.dt);
+    readUint32(field("sunrise"), temp.sunrise);
+    readUint32(field("sunset"), temp.sunset);
+    readInt32(cJSON_GetObjectItemCaseSensitive(json, "timezone_offset"), temp.timezoneOffset);
+
+    const cJSON* condition = cJSON_GetArrayItem(field("weather"), 0);
+    readUint16(cJSON_GetObjectItemCaseSensitive(condition, "id"), temp.conditionId);
+    readText(cJSON_GetObjectItemCaseSensitive(condition, "icon"), temp.icon);
+    readText(cJSON_GetObjectItemCaseSensitive(condition, "description"), temp.description);
+
+    data = temp;
+    return true;
+}

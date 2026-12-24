@@ -7,6 +7,7 @@ idf_component_register(
         "network/wifi.cpp"
         "network/mqtt.cpp"
         "network/weather.cpp"
+        "network/HTTPClient.cpp"
         "device/memory.cpp"
         "display/display.cpp" 
         "display/blocks/blocks.cpp"

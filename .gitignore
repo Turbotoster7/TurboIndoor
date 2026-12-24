@@ -14,3 +14,6 @@ main/network/broker.hpp
 
 # Python cache (tools/gen_fonts.py)
 __pycache__/
+
+# Scratch program for trying things out on the PC
+play/
