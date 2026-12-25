@@ -1,20 +1,28 @@
 #pragma once
 #include <string>
 #include "esp_err.h"
+#include <mutex>
 
 class MemoryDriver
 {
     private:
+
         // Same namespace and keys as Arduino Preferences used, so saved credentials stay readable
         static constexpr const char* wifipref = "wifiCFG";
+        static constexpr const char* loactionData = "locationCFG";
 
         std::string readString(const char* key);
+        int32_t     readInt(const char* key);
 
     public:
         esp_err_t init();
+        // save methods
         void saveWifi(const std::string& ssid, const std::string& password);
+        bool saveLoaction(const std::pair<float, float>& locationData);
+
         std::string getWifiSSID();
         std::string getWifiPassword();       
+        std::pair<float, float> getLocationData();
 };
 
 extern MemoryDriver memory;

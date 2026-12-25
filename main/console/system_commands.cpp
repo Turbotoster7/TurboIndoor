@@ -13,6 +13,7 @@
 #include "esp_rom_sys.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "device/memory.hpp"
 
 static const char* resetReasonToString(esp_reset_reason_t reason)
 {
@@ -105,6 +106,29 @@ static struct
     struct arg_end* end; // "struct" needed, arg_end is also a function
 } dateArgs;
 
+int setLocation(int argc, char** argv, std::string& reply)
+{
+
+    if (argc < 3)
+    {
+        reply = "Invalid format - check /setLocation lat long";
+        return 1;
+    }
+    float longitude {};
+    float latitude {};
+    // atoi because I want default as 0, front would parse ,
+    longitude = strtof(argv[2], nullptr);
+    latitude = strtof(argv[1], nullptr);
+    if (!memory.saveLoaction({latitude, longitude}))
+    {
+        reply = "Saving failed";
+        return 1;
+    }
+    
+    reply = "przyszlo " + std::to_string(latitude) + ", " + std::to_string(longitude);
+    return 0;
+}
+
 static int cmdDate(int argc, char** argv, std::string& reply)
 {
     if (arg_parse(argc, argv, reinterpret_cast<void**>(&dateArgs)) != 0)
@@ -175,9 +199,10 @@ void registerSystemCommands()
     dateArgs.format = arg_str0(nullptr, nullptr, "+<format>", "strftime output format");
     dateArgs.end = arg_end(2);
 
-    registerCommand("sysinfo", &cmdSysinfo, "Shows informations about the system like chip model and ESP-IDF version");
-    registerCommand("restart", &cmdRestart, "Restart / Reboot the system");
-    registerCommand("meminfo", &cmdMeminfo, "Shows information about heap usage");
-    registerCommand("date", &cmdDate, "Shows and modify the system time", nullptr, &dateArgs);
-    registerCommand("clear", &cmdClear, "Clears the screen using ANSI codes");
+    registerCommand("/sysinfo", &cmdSysinfo, "Shows informations about the system like chip model and ESP-IDF version");
+    registerCommand("/restart", &cmdRestart, "Restart / Reboot the system");
+    registerCommand("/meminfo", &cmdMeminfo, "Shows information about heap usage");
+    registerCommand("/date", &cmdDate, "Shows and modify the system time", nullptr, &dateArgs);
+    registerCommand("/clear", &cmdClear, "Clears the screen using ANSI codes");
+    registerCommand("/setLocation", &setLocation, "Sets the location of the measurements");
 }

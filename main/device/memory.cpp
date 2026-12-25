@@ -51,6 +51,39 @@ void MemoryDriver::saveWifi(const std::string& ssid, const std::string& password
     nvs_close(handle);
 }
 
+bool MemoryDriver::saveLoaction(const std::pair<float, float>& data)
+{
+    nvs_handle_t handle;
+    esp_err_t err = nvs_open(loactionData, NVS_READWRITE, &handle);
+    if (err != ESP_OK){
+        ESP_LOGE(TAG, "nvs_open failed: %s", esp_err_to_name(err));
+        return false;
+    }
+    int32_t lat = static_cast<int32_t>(data.first * 10000000.0f);
+    int32_t lon = static_cast<int32_t>(data.second * 10000000.0f);
+
+    if (nvs_set_i32(handle, "lat", lat) != ESP_OK ||
+        nvs_set_i32(handle, "lon", lon) != ESP_OK ||
+        nvs_commit(handle) != ESP_OK)
+    {
+        ESP_LOGE(TAG, "Failed to save location");
+        nvs_close(handle);
+        return false;
+    }
+
+    nvs_close(handle);
+    return true;
+}
+
+std::pair<float, float> MemoryDriver::getLocationData()
+{
+    int32_t latINT = readInt("lat");
+    int32_t lonINT = readInt("lon");
+
+    return std::make_pair(latINT / 10000000.0f, lonINT / 10000000.0f);
+}
+
+
 std::string MemoryDriver::getWifiSSID()
 {
     return readString("ssid");
@@ -87,4 +120,16 @@ std::string MemoryDriver::readString(const char* key)
 
     nvs_close(handle);
     return value;
+}
+
+int32_t MemoryDriver::readInt(const char* key){
+    nvs_handle handle;
+    if (nvs_open(loactionData, NVS_READONLY, &handle) != ESP_OK) return 0;
+    int32_t data {};
+    if (nvs_get_i32(handle, key, &data) != ESP_OK) {
+        nvs_close(handle);
+        return 0;
+    }
+    nvs_close(handle);
+    return data; 
 }
