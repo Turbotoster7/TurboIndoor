@@ -32,13 +32,14 @@ class WeatherConnector{
 
         // data from fetch
         std::array<char, rxBufferSize> lastData{};
-        std::array<WeatherData, 6> data{{
+        std::array<WeatherData, 7> data{{
             {"temperature_2m",                "C", 0, "current"},
             {"relative_humidity_2m",          "%", 0, "current"},
             {"weather_code",                  "",  0, "current"},
             {"is_day",                        "",  0, "current"},
-            {"weather_code",                  "",  0, "daily"},   // dzisiaj
+            {"weather_code",                  "",  0, "daily"},   // todaus
             {"precipitation_probability_max", "%", 0, "daily"},
+            {"uv_index_max",                  "",  0, "daily"},
         }};
 
         // --- task ---

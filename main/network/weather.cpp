@@ -98,7 +98,9 @@ void WeatherConnector::getWeather()
             continue;
         }
 
-        ESP_LOGI(TAG, "%s", lastData.data());
+        if (!parseWeather(lastData.data(), data)) ESP_LOGW(TAG, "bad JSON");
+        for (const auto& m : data)
+            ESP_LOGI(TAG, "%s %s: %.1f %s%s", m.status, m.key, m.value, m.unit, m.valid ? "" : " (brak)");
         vTaskDelay(pdMS_TO_TICKS(fetchIntervalMS));
     }
 }
