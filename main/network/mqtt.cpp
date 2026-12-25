@@ -1,6 +1,7 @@
 #include "mqtt.hpp"
 #include "broker.hpp"
 #include "esp_check.h"
+#include "esp_crt_bundle.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "mqtt_client.h"
@@ -17,6 +18,7 @@ esp_err_t MqttHandler::init()
     if (client != nullptr) { ESP_RETURN_ON_ERROR(esp_mqtt_client_destroy(client), TAG, "destroy failed"); }
     config.broker.address.uri = brokerURL;
     config.broker.address.port = port; // used only when brokerURL has no port
+    config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach; // for mqtts://: checks the broker's certificate
     config.credentials.username = brokerUser;
     config.credentials.authentication.password = brokerPass;
 
