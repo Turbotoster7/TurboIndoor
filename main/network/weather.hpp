@@ -8,6 +8,7 @@
 #include <utility>
 #include <esp_http_client.h>
 #include "esp_crt_bundle.h"
+#include <mutex>
 /**
  * This class may not be used yet. It is intended to provide weather data for
  * the display app, including information such as the UV index from the
@@ -16,10 +17,11 @@
 class WeatherConnector{
     public:
         explicit WeatherConnector(WifiDriver& driver);
+        std::optional<WeatherData>  getData(uint8_t id);
         esp_err_t init();       // starts the task
 
     private:
-
+        std::mutex dataMutex;
         // --- settings ---
         const char* TAG = "[API]";
         static constexpr const char* apiurl = "https://api.open-meteo.com/v1/forecast?";
