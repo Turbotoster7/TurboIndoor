@@ -19,17 +19,18 @@ static bool readUint16(const cJSON* item, uint16_t& out, int min = 0){
     return true;
 }
 
-static bool readUint32(const cJSON* item, uint32_t& out, int min = 0){
-    if (!cJSON_IsNumber(item) || item->valuedouble < min || item->valuedouble > UINT32_MAX) { return false; }
-    out = static_cast<uint32_t>(item->valuedouble);
-    return true;
-}
+// unused maybe for now
+// static bool readUint32(const cJSON* item, uint32_t& out, int min = 0){
+//     if (!cJSON_IsNumber(item) || item->valuedouble < min || item->valuedouble > UINT32_MAX) { return false; }
+//     out = static_cast<uint32_t>(item->valuedouble);
+//     return true;
+// }
 
-static bool readInt32(const cJSON* item, int32_t& out){
-    if (!cJSON_IsNumber(item) || item->valuedouble > INT32_MAX || item->valuedouble < INT32_MIN)  { return false; }
-    out = static_cast<int32_t>(item->valuedouble);
-    return true;
-}
+// static bool readInt32(const cJSON* item, int32_t& out){
+//     if (!cJSON_IsNumber(item) || item->valuedouble > INT32_MAX || item->valuedouble < INT32_MIN)  { return false; }
+//     out = static_cast<int32_t>(item->valuedouble);
+//     return true;
+// }
 
 static bool readFloat(const cJSON* item, float& out){
     if(!cJSON_IsNumber(item)) return false;
@@ -173,9 +174,9 @@ bool parseWeather(const char* text, std::span<WeatherData> data)
     return ok;
 }
 
-bool parseWeatherBox(const cJSON* json, WeatherBox& box)
+bool parseWeatherBox(const cJSON* json, WeatherBoxData& box)
 {
-    WeatherBox temp{};
+    WeatherBoxData temp{};
     if(!readBox(json, temp)) return false;
     if (!readColor(cJSON_GetObjectItemCaseSensitive(json, "color"), temp.color)) return false;
     if (!readColor(cJSON_GetObjectItemCaseSensitive(json, "measureColor"), temp.measureColor)) return false;
