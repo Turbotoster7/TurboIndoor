@@ -4,6 +4,7 @@
 #include "./console/console.hpp"
 #include "./network/wifi.hpp"
 #include "./network/mqtt.hpp"
+#include "./network/weather.hpp"
 #include "./device/memory.hpp"
 #include "./display/display.hpp"
 #include "./display/parseLayout/layout.hpp"
@@ -38,5 +39,5 @@ extern "C" void app_main(void)
         mqtt.start();
     }
     display.init(100, kPanelsx, kPanelsy);
-    
+    ESP_ERROR_CHECK_WITHOUT_ABORT(weather.init());
 }

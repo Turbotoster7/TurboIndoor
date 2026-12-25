@@ -7,7 +7,7 @@
 #include "layout_parser.hpp"
 #include <utility>
 #include <esp_http_client.h>
-
+#include "esp_crt_bundle.h"
 /**
  * This class may not be used yet. It is intended to provide weather data for
  * the display app, including information such as the UV index from the
@@ -19,10 +19,19 @@ class WeatherConnector{
         esp_err_t init();       // starts the task
 
     private:
+
         // --- settings ---
         const char* TAG = "[API]";
-        static constexpr const char* apiurl = "";
+        static constexpr const char* apiurl = "https://api.open-meteo.com/v1/forecast?";
         static constexpr uint32_t fetchIntervalMS {5*60*1000};
+        static constexpr uint32_t retryIntervalMS {60*1000};    // after a failed fetch
+        static constexpr int timeoutMS {10000};
+        static constexpr int txBufferSize {1024};               // the URL is longer than half of the default 512
+        static constexpr int rxBufferSize {2048};
+        std::string buildURL();
+
+        // data from fetch
+        std::array<char, rxBufferSize> lastData{};
 
         // --- task ---
         static void taskWrapper(void* pvParameters);    // FreeRTOS starts here, calls getWeather()
@@ -30,9 +39,12 @@ class WeatherConnector{
 
         // --- weather logic ---
         std::pair<float, float> getLocationData();
-
+        esp_http_client_config_t createConfig(const char* url);
+        bool fetchWeather();
         // --- data ---
         WifiDriver& wifiDriver;
         // Unused for now, but it may be useful later.
         TaskHandle_t taskHanlder = nullptr;
 };
+
+extern WeatherConnector weather;

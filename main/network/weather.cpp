@@ -2,7 +2,10 @@
 #include "esp_err.h"
 #include "wifi.hpp"
 #include "esp_check.h"
+#include "esp_log.h"
 #include "device/memory.hpp"
+
+WeatherConnector weather(wifi);
 
 WeatherConnector::WeatherConnector(WifiDriver& driver)
     : wifiDriver(driver) {
@@ -14,6 +17,57 @@ std::pair<float, float> WeatherConnector::getLocationData()
     return memory.getLocationData();
 }
 
+std::string WeatherConnector::buildURL()
+{
+    auto location = getLocationData();
+    std::string url{};
+    url.reserve(512);
+    url += apiurl; 
+    url += "latitude=" + std::to_string(location.first);
+    url += "&longitude=" + std::to_string(location.second);
+    url += "&current=temperature_2m,apparent_temperature,relative_humidity_2m,"
+           "pressure_msl,precipitation,cloud_cover,weather_code,wind_speed_10m,is_day";
+    url += "&daily=weather_code,uv_index_max,precipitation_probability_max,"
+           "precipitation_sum,snowfall_sum";
+    url += "&forecast_days=1&timezone=auto&timeformat=unixtime&wind_speed_unit=ms";
+    return url;
+}
+
+esp_http_client_config_t WeatherConnector::createConfig(const char* url)
+{
+    esp_http_client_config_t config = {};
+    config.url = url;
+    config.crt_bundle_attach = esp_crt_bundle_attach;
+    config.timeout_ms = timeoutMS;
+    config.buffer_size_tx = txBufferSize;
+    return config;
+}
+
+bool WeatherConnector::fetchWeather()
+{
+    auto url = buildURL();
+    ESP_LOGI(TAG, "GET %s", url.c_str());
+    auto config = createConfig(url.c_str());
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == nullptr) return false;
+    bool ok = false;
+    
+    if (esp_http_client_open(client, 0) == ESP_OK)                   
+    {
+        esp_http_client_fetch_headers(client);                       
+        const int status = esp_http_client_get_status_code(client);
+        ESP_LOGI(TAG, "HTTP %d", status);
+        if (status == 200)
+        {
+            int len = esp_http_client_read_response(client, lastData.data(), static_cast<int>(lastData.size() - 1));  
+            lastData[len > 0 ? len : 0] = '\0';                        
+            ok = len > 0;
+        }
+        esp_http_client_close(client);
+    }
+    esp_http_client_cleanup(client);
+    return ok;
+}
 
 
 // creating task
@@ -23,12 +77,32 @@ void WeatherConnector::getWeather()
 {
     while (true)              // task nie może się skończyć
     {
-        ESP_LOGI(TAG, "tick");
-        vTaskDelay(pdMS_TO_TICKS(5000));
+        if (!wifiDriver.testConnection())
+        {
+            vTaskDelay(pdMS_TO_TICKS(5000));
+            continue;
+        }
+
+        const auto [lat, lon] = getLocationData();
+        if (lat == 0.0f && lon == 0.0f)     // 0, 0 = never set
+        {
+            ESP_LOGW(TAG, "Location not set, use /setLocation lat long");
+            vTaskDelay(pdMS_TO_TICKS(30000));
+            continue;
+        }
+
+        if (!fetchWeather())
+        {
+            ESP_LOGW(TAG, "fetch failed");
+            vTaskDelay(pdMS_TO_TICKS(retryIntervalMS));
+            continue;
+        }
+
+        ESP_LOGI(TAG, "%s", lastData.data());
+        vTaskDelay(pdMS_TO_TICKS(fetchIntervalMS));
     }
-
-
 }
+
 void WeatherConnector::taskWrapper(void* pvParameters) {
     auto* instance = static_cast<WeatherConnector*>(pvParameters);
     instance->getWeather();
