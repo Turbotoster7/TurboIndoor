@@ -63,7 +63,7 @@ void WifiDriver::handleScanDone(const wifi_event_sta_scan_done_t* info)
 void WifiDriver::onEvent(void* arg, esp_event_base_t base, int32_t id, void* data)
 {
     auto* self = static_cast<WifiDriver*>(arg);
-
+    
     if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP)
     {
         self->retries = 0;
@@ -80,6 +80,7 @@ void WifiDriver::onEvent(void* arg, esp_event_base_t base, int32_t id, void* dat
     xEventGroupClearBits(self->events, CONNECTED_BIT);
 
     auto* event = static_cast<wifi_event_sta_disconnected_t*>(data);
+    ESP_LOGW(self->TAG, "disconnected, reason %d, rssi %d", event->reason, event->rssi);
     if (event->reason == WIFI_REASON_ASSOC_LEAVE)
     {
         return; // caused by our own esp_wifi_disconnect()
