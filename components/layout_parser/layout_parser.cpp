@@ -5,6 +5,7 @@
 #include <string_view>
 #include <utility>
 #include <cstring>
+#include <span>
 
 static bool readUint8(const cJSON* item, uint8_t& out, int min = 0){
     if (!cJSON_IsNumber(item) || item->valueint < min || item->valueint > UINT8_MAX) { return false; }
@@ -146,40 +147,18 @@ bool parseImage(const cJSON* json, IconData& box){
 };
 
 // OpenWeather One Call 4.0, /onecall/current with units=metric
-bool parseWeather(const cJSON* json, WeatherData& data)
+bool parseWeather(const char* text, std::span<WeatherData> data)
 {
-    const cJSON* now = cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(json, "data"), 0);
-    if (!cJSON_IsObject(now)) return false;   // e.g. {"cod":401,...}
-    const auto field = [now](const char* name) { return cJSON_GetObjectItemCaseSensitive(now, name); };
-
-    WeatherData temp{};
-    // no weather without these
-    if (!readFloat(field("temp"), temp.temp)) return false;
-    if (!readUint16(field("pressure"), temp.pressure)) return false;
-    if (!readUint8(field("humidity"), temp.humidity)) return false;
-
-    // the rest may be missing in the reply, then it stays 0 or empty
-    readFloat(field("uvi"), temp.uvi);
-    readFloat(field("feels_like"), temp.feelsLike);
-    readFloat(field("dew_point"), temp.dewPoint);
-    readFloat(field("wind_speed"), temp.windSpeed);
-    readFloat(field("wind_gust"), temp.windGust);
-    readUint16(field("wind_deg"), temp.windDeg);
-    readUint16(field("visibility"), temp.visibility);
-    readUint8(field("clouds"), temp.clouds);
-    readFloat(cJSON_GetObjectItemCaseSensitive(field("rain"), "1h"), temp.rain1h);
-    readFloat(cJSON_GetObjectItemCaseSensitive(field("snow"), "1h"), temp.snow1h);
-
-    readUint32(field("dt"), temp.dt);
-    readUint32(field("sunrise"), temp.sunrise);
-    readUint32(field("sunset"), temp.sunset);
-    readInt32(cJSON_GetObjectItemCaseSensitive(json, "timezone_offset"), temp.timezoneOffset);
-
-    const cJSON* condition = cJSON_GetArrayItem(field("weather"), 0);
-    readUint16(cJSON_GetObjectItemCaseSensitive(condition, "id"), temp.conditionId);
-    readText(cJSON_GetObjectItemCaseSensitive(condition, "icon"), temp.icon);
-    readText(cJSON_GetObjectItemCaseSensitive(condition, "description"), temp.description);
-
-    data = temp;
-    return true;
+    cJSON* json = cJSON_Parse(text);
+    const cJSON* current = cJSON_GetObjectItemCaseSensitive(json, "current");
+    const bool ok = cJSON_IsObject(current);
+    if (ok)
+    {
+        for (auto& m : data)
+        {
+            m.valid = readFloat(cJSON_GetObjectItemCaseSensitive(current, m.key), m.value);
+        }
+    }
+    cJSON_Delete(json);
+    return ok;
 }
