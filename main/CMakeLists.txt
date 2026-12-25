@@ -14,6 +14,7 @@ idf_component_register(
         "display/parseLayout/layout.cpp"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
+        esp_http_client
         console
         esp_app_format
         esp_driver_uart
@@ -23,6 +24,7 @@ idf_component_register(
         esp_wifi
         json
         lwip
+        mbedtls
         nvs_flash
         spi_flash
         layout_parser

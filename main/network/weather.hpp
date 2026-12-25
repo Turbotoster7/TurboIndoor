@@ -4,6 +4,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "wifi.hpp"
+#include "layout_parser.hpp"
+#include <utility>
+#include <esp_http_client.h>
 
 /**
  * This class may not be used yet. It is intended to provide weather data for
@@ -11,19 +14,25 @@
  * OpenWeather API.
  */
 class WeatherConnector{
+    public:
+        explicit WeatherConnector(WifiDriver& driver);
+        esp_err_t init();       // starts the task
+
     private:
+        // --- settings ---
         const char* TAG = "[API]";
         static constexpr const char* apiurl = "";
         static constexpr uint32_t fetchIntervalMS {5*60*1000};
-        WifiDriver& wifiDriver;
 
-        explicit WeatherConnector(WifiDriver& driver);
+        // --- task ---
+        static void taskWrapper(void* pvParameters);    // FreeRTOS starts here, calls getWeather()
+        void getWeather();                              // the task's loop, never returns
+
+        // --- weather logic ---
+        std::pair<float, float> getLocationData();
+
+        // --- data ---
+        WifiDriver& wifiDriver;
         // Unused for now, but it may be useful later.
         TaskHandle_t taskHanlder = nullptr;
-
-        void getWeather();
-        static void taskWrapper(void* pvParameters);
-
-    public:
-        esp_err_t init();
 };
