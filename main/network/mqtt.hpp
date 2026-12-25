@@ -3,11 +3,13 @@
 #include "mqtt_client.h"
 #include <atomic>
 #include <string>
+#include "network/wifi.hpp"
 
 
 class MqttHandler
 {
     private:
+        WifiDriver& wifiDriver;
         // global for every topic that might be used
         static constexpr size_t kTopicSize {64};
         char currentTopic[kTopicSize];
@@ -32,6 +34,7 @@ class MqttHandler
         esp_mqtt_client_handle_t client = nullptr;
 
     public:
+        explicit MqttHandler(WifiDriver& driver) : wifiDriver(driver) {}
         esp_err_t init();
         esp_err_t start();
         bool isConnected();

@@ -1,5 +1,6 @@
 #include "mqtt.hpp"
 #include "broker.hpp"
+#include "wifi.hpp"
 #include "esp_check.h"
 #include "esp_crt_bundle.h"
 #include "esp_err.h"
@@ -9,7 +10,7 @@
 #include <string.h>
 #include "esp_system.h"
 
-MqttHandler mqtt;
+MqttHandler mqtt(wifi);
 
 esp_err_t MqttHandler::init()
 {
@@ -132,6 +133,11 @@ void MqttHandler::onEvent(void *arg, esp_event_base_t base, int32_t id, void *da
     auto event = static_cast<esp_mqtt_event_handle_t>(data);
 
     switch (static_cast<esp_mqtt_event_id_t>(id)) {
+        case MQTT_EVENT_BEFORE_CONNECT:
+        {
+            while (!self->wifiDriver.testConnection()) vTaskDelay(pdMS_TO_TICKS(1000));
+            break;
+        }
         case MQTT_EVENT_CONNECTED:
         {
             self->connected = true;
