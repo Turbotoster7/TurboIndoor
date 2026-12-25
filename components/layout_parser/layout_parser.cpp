@@ -172,3 +172,17 @@ bool parseWeather(const char* text, std::span<WeatherData> data)
     cJSON_Delete(json);
     return ok;
 }
+
+bool parseWeatherBox(const cJSON* json, WeatherBox& box)
+{
+    WeatherBox temp{};
+    if(!readBox(json, temp)) return false;
+    if (!readColor(cJSON_GetObjectItemCaseSensitive(json, "color"), temp.color)) return false;
+    if (!readColor(cJSON_GetObjectItemCaseSensitive(json, "measureColor"), temp.measureColor)) return false;
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "key"), temp.measureid)) { return false; }
+    if (!readText(cJSON_GetObjectItemCaseSensitive(json, "label"), temp.label)) { return false; }
+    if (!readText(cJSON_GetObjectItemCaseSensitive(json, "font"), temp.font)) { return false; }
+    if (!readText(cJSON_GetObjectItemCaseSensitive(json, "measureFont"), temp.measureFont)) { return false; }
+    box = temp;
+    return true;
+}

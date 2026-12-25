@@ -46,9 +46,21 @@ struct WeatherData
     const char* unit;    
     uint8_t decimals;     
     const char* status{"current"};    // section of the reply: "current" or "daily"
+    uint8_t id{0};
     float value{};
     bool valid{false};    // false = no data, show "--"
 };
+
+struct WeatherBox : BoxData
+{
+    uint8_t measureid{};
+    char label[32]{};
+    char font[64]{};
+    char measureFont[64]{};
+    std::array<uint8_t, 3> color{};
+    std::array<uint8_t, 3> measureColor{};
+};
+
 
 
 bool parseSeparator(const cJSON* json, SeparatorData& box);
@@ -56,3 +68,4 @@ bool parseSystemData(const cJSON* json, DisplayConf& conf);
 bool parseText(const cJSON*, TextData& box);
 bool parseImage(const cJSON*, IconData& box);
 bool parseWeather(const char* text, std::span<WeatherData> data);
+bool parseWeatherBox(const cJSON* json, WeatherBox& box);
