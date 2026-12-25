@@ -216,6 +216,6 @@ void registerNetworkCommands()
     pingArgs.host = arg_str1(nullptr, nullptr, "<host>", "Hostname or IPv4 address");
     pingArgs.end = arg_end(2);
 
-    registerCommand("ping", &cmdPing, "Ping host", nullptr, &pingArgs);
-    registerCommand("ipconfig", &cmdIpconfig, "Show IP and connection informations");
+    registerCommand("/ping", &cmdPing, "Ping host", nullptr, &pingArgs);
+    registerCommand("/ipconfig", &cmdIpconfig, "Show IP and connection informations");
 }
