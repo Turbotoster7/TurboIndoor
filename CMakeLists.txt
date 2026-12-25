@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 
 # Telemetry for TurboESP32Helper (memory, tasks, both cores, Wi-Fi), from the repo next to this
-# one. Optional: without that folder the project builds as before.
+# one. Off by default, because its ##TH lines flood the serial monitor.
+# To turn it on: idf.py -DTURBO_HELPER=ON build (and =OFF to turn it off again).
+option(TURBO_HELPER "Send telemetry to TurboESP32Helper" OFF)
 set(TURBO_HELPER_DIR "${CMAKE_CURRENT_LIST_DIR}/../TurboESP32Helper/firmware/turbo_helper")
-if(EXISTS "${TURBO_HELPER_DIR}")
+if(TURBO_HELPER AND EXISTS "${TURBO_HELPER_DIR}")
     list(APPEND EXTRA_COMPONENT_DIRS "${TURBO_HELPER_DIR}")
 endif()
 

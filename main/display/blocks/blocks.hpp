@@ -5,6 +5,7 @@
 #include "display/display.hpp"
 #include "layout_parser.hpp"
 #include "display/bitmaps/fonts.hpp"
+#include "network/weather.hpp"
 
 class Box {
 public:
@@ -67,4 +68,20 @@ class IconBox : public Box
 
     private:
         std::vector<std::array<uint8_t, 3>> pixels;   // R, G, B, row by row
+};
+
+// The same as text but must be shown as different
+class WeatherBox : public Box
+{
+    public:
+        explicit WeatherBox(const WeatherBoxData& data);
+        void draw(Display& disply) const override;
+
+    private:
+        char label[10]{};
+        char unit[8]{};
+        char data[16]{};
+        fonts::Font font{};
+        Color colorLabel;
+        Color colorData;
 };

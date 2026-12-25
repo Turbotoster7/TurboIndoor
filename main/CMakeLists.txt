@@ -22,6 +22,7 @@ idf_component_register(
         esp_timer
         esp_wifi
         json
+        mbedtls
         lwip
         nvs_flash
         spi_flash

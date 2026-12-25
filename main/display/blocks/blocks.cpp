@@ -68,3 +68,27 @@ void IconBox::draw(Display& display) const
         }
     }
 }
+
+WeatherBox::WeatherBox(const WeatherBoxData& data) : Box(data), colorLabel{data.colorLabel[0], data.colorLabel[1], data.colorLabel[2]},  colorData{data.colorData[0], data.colorData[1], data.colorData[2]} {
+    snprintf(this->label, sizeof(this->label), data.label);
+    snprintf(this->unit, sizeof(this->unit), data.unit);
+    snprintf(this->data, sizeof(this->data), data.data);
+    this->font = textHelper::findfont(data.font);
+};
+
+void WeatherBox::draw(Display& display) const 
+{
+    // TODO
+    // draw the box on the top with label 
+    // and on the bottom the value
+    // OR NEXT TO THE 
+    auto boxHeight = getHeight();
+    auto boxWidth  = getWidth();
+    if (boxHeight < 2*font.height + 2){
+        // to znaczy ze ma byc obok
+        auto labelSize = strlen(label);
+        auto dataSize = strlen(data);
+        auto unitSize = strlen(data);
+    }
+    return;
+}

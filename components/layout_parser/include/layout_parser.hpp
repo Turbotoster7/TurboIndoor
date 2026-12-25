@@ -1,7 +1,6 @@
 #pragma once
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <array>
 #include "cJSON.h"
 #include <vector>
@@ -14,7 +13,7 @@ struct BoxData
     uint8_t width{};
     uint8_t height{};
 };
-
+ 
 struct SeparatorData : BoxData
 {
     std::array<uint8_t, 3> color{};
@@ -25,6 +24,16 @@ struct TextData : BoxData
     std::array<uint8_t, 3> color{};
     char font[64]{};
     char text[128]{};
+};
+
+struct WeatherBoxData :BoxData
+{
+    char font[64]{};
+    char label[32]{};
+    char data[16]{};
+    char unit[8]{};
+    std::array<uint8_t, 3> colorLabel{};
+    std::array<uint8_t, 3> colorData{};
 };
 
 struct IconData : BoxData

@@ -34,8 +34,18 @@ extern "C" void app_main(void)
     std::string password = memory.getWifiPassword();
     // Before wifi.connect(): MQTT starts by itself when Wi-Fi gets an IP address
     ESP_ERROR_CHECK_WITHOUT_ABORT(mqtt.init());
-    wifi.connect(ssid, password);
     display.init(100, kPanelsx, kPanelsy);
+
+    // panel test, remove later
+    const Color colors[] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}};
+    for (const Color& color : colors)
+    {
+        display.clearScreen(color);
+        vTaskDelay(pdMS_TO_TICKS(3000));
+    }
+    display.clearScreen();
+
+    wifi.connect(ssid, password);
 
     while (true)
     {
