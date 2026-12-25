@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <array>
 #include "cJSON.h"
@@ -44,6 +45,7 @@ struct WeatherData
     const char* key;      // API name
     const char* unit;    
     uint8_t decimals;     
+    const char* status{"current"};    // section of the reply: "current" or "daily"
     float value{};
     bool valid{false};    // false = no data, show "--"
 };

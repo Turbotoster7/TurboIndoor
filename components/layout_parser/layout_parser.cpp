@@ -146,18 +146,28 @@ bool parseImage(const cJSON* json, IconData& box){
 
 };
 
-// OpenWeather One Call 4.0, /onecall/current with units=metric
+
+static void readSection(const cJSON* json, const char* section, std::span<WeatherData> data)
+{
+    const cJSON* object = cJSON_GetObjectItemCaseSensitive(json, section);
+    for (auto& m : data)
+    {
+        if (std::string_view(m.status) != section) continue;
+        const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, m.key);
+        if (cJSON_IsArray(item)) item = cJSON_GetArrayItem(item, 0);    // daily: one value per day, [0] = today
+        m.valid = readFloat(item, m.value);
+    }
+}
+
+// Open-Meteo /v1/forecast. Without "current" it is not a weather reply: returns false, data stays as it was
 bool parseWeather(const char* text, std::span<WeatherData> data)
 {
     cJSON* json = cJSON_Parse(text);
-    const cJSON* current = cJSON_GetObjectItemCaseSensitive(json, "current");
-    const bool ok = cJSON_IsObject(current);
+    const bool ok = cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(json, "current"));
     if (ok)
     {
-        for (auto& m : data)
-        {
-            m.valid = readFloat(cJSON_GetObjectItemCaseSensitive(current, m.key), m.value);
-        }
+        readSection(json, "current", data);
+        readSection(json, "daily", data);
     }
     cJSON_Delete(json);
     return ok;

@@ -2,6 +2,8 @@
 // W zlych testach zepsuta jest tylko jedna rzecz, zeby bylo wiadomo, co parser odrzucil.
 #include "layout_parser.hpp"
 #include "unity.h"
+#include <array>
+#include <cstdlib>
 #include <string>
 
 void setUp() {}
@@ -620,6 +622,193 @@ static void test_image_keeps_old_data_on_error()
     assertPixel(box, 0, 255, 0, 0);
 }
 
+// ---------- pogoda ----------
+
+// Prawdziwa odpowiedz Open-Meteo (Warszawa), troche skrocona
+static const char* const kWeatherReply = R"({"latitude":52.23009,"longitude":21.017075,"utc_offset_seconds":3600,
+"timezone":"Europe/Warsaw","elevation":113.0,
+"current_units":{"time":"unixtime","interval":"seconds","temperature_2m":"°C","relative_humidity_2m":"%",
+"weather_code":"wmo code","wind_speed_10m":"m/s","is_day":""},
+"current":{"time":1798226100,"interval":900,"temperature_2m":4.2,"relative_humidity_2m":87,
+"weather_code":3,"wind_speed_10m":1.40,"is_day":0},
+"daily":{"time":[1798153200],"weather_code":[51],"uv_index_max":[0.35],"precipitation_probability_max":[27],
+"precipitation_sum":[0.50],"snowfall_sum":[0.00]}})";
+
+static void test_weather_reads_real_reply()
+{
+    std::array<WeatherData, 5> data{{
+        {"temperature_2m", "C", 0},
+        {"relative_humidity_2m", "%", 0},
+        {"wind_speed_10m", "m/s", 1},
+        {"weather_code", "", 0},
+        {"is_day", "", 0},
+    }};
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, data));
+    for (const auto& m : data) { TEST_ASSERT_TRUE_MESSAGE(m.valid, m.key); }
+    TEST_ASSERT_EQUAL_FLOAT(4.2f, data[0].value);
+    TEST_ASSERT_EQUAL_FLOAT(87.0f, data[1].value);
+    TEST_ASSERT_EQUAL_FLOAT(1.4f, data[2].value);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, data[3].value);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, data[4].value);     // 0 to tez poprawna wartosc
+    // parser nie rusza tego, co wpisane w kodzie
+    TEST_ASSERT_EQUAL_STRING("wind_speed_10m", data[2].key);
+    TEST_ASSERT_EQUAL_STRING("m/s", data[2].unit);
+    TEST_ASSERT_EQUAL_UINT8(1, data[2].decimals);
+}
+
+static void test_weather_order_in_table_does_not_matter()
+{
+    std::array<WeatherData, 2> data{{{"weather_code", "", 0}, {"temperature_2m", "C", 0}}};
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, data));
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, data[0].value);
+    TEST_ASSERT_EQUAL_FLOAT(4.2f, data[1].value);
+}
+
+static void test_weather_reads_negative_value()
+{
+    std::array<WeatherData, 1> data{{{"temperature_2m", "C", 0}}};
+    TEST_ASSERT_TRUE(parseWeather(R"({"current":{"temperature_2m":-12.7}})", data));
+    TEST_ASSERT_TRUE(data[0].valid);
+    TEST_ASSERT_EQUAL_FLOAT(-12.7f, data[0].value);
+}
+
+static void test_weather_missing_field_only_marks_that_field()
+{
+    std::array<WeatherData, 3> data{{{"temperature_2m", "C", 0}, {"nie_ma_takiego", "", 0}, {"weather_code", "", 0}}};
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, data));
+    TEST_ASSERT_TRUE(data[0].valid);
+    TEST_ASSERT_FALSE(data[1].valid);
+    TEST_ASSERT_TRUE(data[2].valid);      // pola po brakujacym tez sa czytane
+}
+
+static void test_weather_wrong_type_is_not_valid()
+{
+    for (const char* value : {"\"4.2\"", "null", "true", "[]", "[\"4.2\"]", "{}"})
+    {
+        std::array<WeatherData, 1> data{{{"temperature_2m", "C", 0}}};
+        const std::string text = std::string(R"({"current":{"temperature_2m":)") + value + "}}";
+        TEST_ASSERT_TRUE_MESSAGE(parseWeather(text.c_str(), data), value);
+        TEST_ASSERT_FALSE_MESSAGE(data[0].valid, value);
+    }
+}
+
+static void test_weather_field_that_disappears_stops_being_valid()
+{
+    std::array<WeatherData, 1> data{{{"temperature_2m", "C", 0}}};
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, data));
+    TEST_ASSERT_TRUE(data[0].valid);
+    TEST_ASSERT_TRUE(parseWeather(R"({"current":{}})", data));
+    TEST_ASSERT_FALSE(data[0].valid);
+}
+
+static const char* const kBadWeatherReplies[] = {
+    "", "null", "[]", "{}", "{\"current\":", "<html>502 Bad Gateway</html>",
+    R"({"current":null})", R"({"current":[]})", R"({"current":5})",
+    R"({"reason":"Parameter 'latitude' and 'longitude' must have the same number of elements","error":true})",
+    R"({"temperature_2m":4.2})",                         // poza "current"
+    R"({"current_units":{"temperature_2m":4.2}})",
+};
+
+static void test_weather_bad_reply_keeps_old_data()
+{
+    std::array<WeatherData, 1> data{{{"temperature_2m", "C", 0}}};
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, data));
+    TEST_ASSERT_FALSE(parseWeather(nullptr, data));
+    for (const char* text : kBadWeatherReplies)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(parseWeather(text, data), text);
+        TEST_ASSERT_TRUE_MESSAGE(data[0].valid, text);
+        TEST_ASSERT_EQUAL_FLOAT_MESSAGE(4.2f, data[0].value, text);
+    }
+}
+
+static void test_weather_rejects_reply_cut_at_every_length()
+{
+    // np. zerwane Wi-Fi albo za maly bufor
+    std::array<WeatherData, 1> data{{{"temperature_2m", "C", 0}}};
+    const std::string full = kWeatherReply;
+    for (size_t length = 0; length < full.size(); ++length)
+    {
+        TEST_ASSERT_FALSE(parseWeather(full.substr(0, length).c_str(), data));
+    }
+    TEST_ASSERT_FALSE(data[0].valid);
+}
+
+static void test_weather_reads_daily()
+{
+    // weather_code jest w obu sekcjach: teraz 3 (chmury), dzisiaj 51 (mzawka)
+    std::array<WeatherData, 4> data{{
+        {"weather_code", "", 0, "current"},
+        {"weather_code", "", 0, "daily"},
+        {"precipitation_probability_max", "%", 0, "daily"},
+        {"precipitation_sum", "mm", 1, "daily"},
+    }};
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, data));
+    for (const auto& m : data) { TEST_ASSERT_TRUE_MESSAGE(m.valid, m.key); }
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, data[0].value);
+    TEST_ASSERT_EQUAL_FLOAT(51.0f, data[1].value);
+    TEST_ASSERT_EQUAL_FLOAT(27.0f, data[2].value);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, data[3].value);
+}
+
+static void test_weather_daily_takes_the_first_day()
+{
+    std::array<WeatherData, 1> data{{{"weather_code", "", 0, "daily"}}};
+    TEST_ASSERT_TRUE(parseWeather(R"({"current":{},"daily":{"weather_code":[61,0,71]}})", data));
+    TEST_ASSERT_TRUE(data[0].valid);
+    TEST_ASSERT_EQUAL_FLOAT(61.0f, data[0].value);
+}
+
+static void test_weather_without_daily_keeps_current()
+{
+    for (const char* text : {R"({"current":{"weather_code":3}})",
+                             R"({"current":{"weather_code":3},"daily":null})",
+                             R"({"current":{"weather_code":3},"daily":{"weather_code":[]}})",
+                             R"({"current":{"weather_code":3},"daily":{"weather_code":[null]}})"})
+    {
+        std::array<WeatherData, 2> data{{{"weather_code", "", 0, "current"}, {"weather_code", "", 0, "daily"}}};
+        TEST_ASSERT_TRUE_MESSAGE(parseWeather(text, data), text);
+        TEST_ASSERT_TRUE_MESSAGE(data[0].valid, text);
+        TEST_ASSERT_FALSE_MESSAGE(data[1].valid, text);
+    }
+}
+
+static void test_weather_status_is_compared_as_text()
+{
+    // ten sam napis pod innym adresem: status == "daily" by go nie poznalo
+    const std::string status = "daily";
+    std::array<WeatherData, 1> data{{{"weather_code", "", 0, status.c_str()}}};
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, data));
+    TEST_ASSERT_TRUE(data[0].valid);
+}
+
+static void test_weather_empty_table()
+{
+    TEST_ASSERT_TRUE(parseWeather(kWeatherReply, {}));
+}
+
+static int s_allocated = 0;    // ile blokow cJSON jeszcze nie oddal
+
+static void test_weather_frees_all_memory()
+{
+    cJSON_Hooks counting = {
+        [](size_t size) -> void* { ++s_allocated; return std::malloc(size); },
+        [](void* block) { if (block != nullptr) { --s_allocated; } std::free(block); },
+    };
+    s_allocated = 0;
+    cJSON_InitHooks(&counting);
+
+    std::array<WeatherData, 2> data{{{"temperature_2m", "C", 0}, {"nie_ma_takiego", "", 0}}};
+    parseWeather(kWeatherReply, data);
+    const int afterGood = s_allocated;
+    for (const char* text : kBadWeatherReplies) { parseWeather(text, data); }
+    const int afterBad = s_allocated;
+
+    cJSON_InitHooks(nullptr);    // przed asercjami, bo nieudana asercja wychodzi z testu
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, afterGood, "wyciek po dobrej odpowiedzi");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, afterBad, "wyciek po zlej odpowiedzi");
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -679,6 +868,21 @@ int main()
     RUN_TEST(test_image_rejects_wrong_character);
     RUN_TEST(test_image_rejects_missing_or_wrong_pixels);
     RUN_TEST(test_image_keeps_old_data_on_error);
+
+    RUN_TEST(test_weather_reads_real_reply);
+    RUN_TEST(test_weather_order_in_table_does_not_matter);
+    RUN_TEST(test_weather_reads_negative_value);
+    RUN_TEST(test_weather_missing_field_only_marks_that_field);
+    RUN_TEST(test_weather_wrong_type_is_not_valid);
+    RUN_TEST(test_weather_field_that_disappears_stops_being_valid);
+    RUN_TEST(test_weather_bad_reply_keeps_old_data);
+    RUN_TEST(test_weather_rejects_reply_cut_at_every_length);
+    RUN_TEST(test_weather_reads_daily);
+    RUN_TEST(test_weather_daily_takes_the_first_day);
+    RUN_TEST(test_weather_without_daily_keeps_current);
+    RUN_TEST(test_weather_status_is_compared_as_text);
+    RUN_TEST(test_weather_empty_table);
+    RUN_TEST(test_weather_frees_all_memory);
 
     return UNITY_END();
 }
