@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdio>
+#include <memory>
 #include <vector>
 #include "display/display.hpp"
 #include "layout_parser.hpp"
@@ -83,3 +84,5 @@ class WheatherBox : public Box
         Color measureColor;
         uint8_t measureid{};
 };
+
+std::unique_ptr<Box> createBox(const cJSON* json);

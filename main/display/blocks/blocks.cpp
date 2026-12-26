@@ -5,6 +5,8 @@
 #include "esp_log.h"
 // fonts 
 #include <cstring>
+#include <memory>
+#include <string_view>
 
 namespace textHelper{
     static constexpr std::array allFonts{
@@ -136,4 +138,37 @@ void WheatherBox::draw(Display& display) const
         return;
     }
     ESP_LOGW("[WeatherBox]", "%s: does not fit in %ux%u", getId(), unsigned(getWidth()), unsigned(getHeight()));
+}
+std::unique_ptr<Box> createBox(const cJSON* json)      // json = jeden element z "Boxes"
+{
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(json, "type");
+    if (!cJSON_IsString(item)) return nullptr;
+    const std::string_view type = item->valuestring;
+
+    if (type == "text")
+    {
+        TextData data;
+        if (!parseText(json, data)) return nullptr;    // złe dane
+        return std::make_unique<TextBox>(data);        // gotowy blok
+    }
+    if (type == "separator")
+    {
+        SeparatorData data;
+        if (!parseSeparator(json, data)) return nullptr;
+        return std::make_unique<SeparatorBox>(data);
+    }
+    if (type == "icon")
+    {
+        IconData data;
+        if (!parseImage(json, data)) return nullptr;
+        return std::make_unique<IconBox>(data);
+    }
+    if (type == "weather")
+    {
+        WeatherBoxData data;
+        if (!parseWeatherBox(json, data)) return nullptr;
+        return std::make_unique<WheatherBox>(data);
+    }
+
+    return nullptr;                                    // nieznany typ
 }
