@@ -75,6 +75,21 @@ bool MemoryDriver::saveLoaction(const std::pair<float, float>& data)
     return true;
 }
 
+bool MemoryDriver::saveLayout(const char* layout)
+{
+    nvs_handle hanlde;
+    esp_err_t err = nvs_open(layoutData, NVS_READWRITE, &hanlde);
+    if (err != ESP_OK) {ESP_LOGE(TAG, "NVS open failed %s", esp_err_to_name(err));}
+    if (( nvs_set_str(hanlde, "layout", layout) != ESP_OK || nvs_commit(hanlde) != ESP_OK))
+    {
+        nvs_close(hanlde);
+        ESP_LOGE(TAG, "Faile to save data");
+        return false;
+    }    
+    nvs_close(hanlde);
+    ESP_LOGI(TAG, "Saved layout to the memory");
+}
+
 std::pair<float, float> MemoryDriver::getLocationData()
 {
     int32_t latINT = readInt("lat");

@@ -10,6 +10,7 @@ class MemoryDriver
         // Same namespace and keys as Arduino Preferences used, so saved credentials stay readable
         static constexpr const char* wifipref = "wifiCFG";
         static constexpr const char* loactionData = "locationCFG";
+        static constexpr const char* layoutData = "layout";
 
         std::string readString(const char* key);
         int32_t     readInt(const char* key);
@@ -19,10 +20,13 @@ class MemoryDriver
         // save methods
         void saveWifi(const std::string& ssid, const std::string& password);
         bool saveLoaction(const std::pair<float, float>& locationData);
+        bool saveLayout(const char* layout);
 
         std::string getWifiSSID();
         std::string getWifiPassword();       
         std::pair<float, float> getLocationData();
+
+        
 };
 
 extern MemoryDriver memory;
