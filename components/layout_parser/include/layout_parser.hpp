@@ -51,7 +51,7 @@ struct WeatherData
     bool valid{false};    // false = no data, show "--"
 };
 
-struct WeatherBox : BoxData
+struct WeatherBoxData : BoxData
 {
     uint8_t measureid{};
     char label[32]{};
@@ -68,4 +68,4 @@ bool parseSystemData(const cJSON* json, DisplayConf& conf);
 bool parseText(const cJSON*, TextData& box);
 bool parseImage(const cJSON*, IconData& box);
 bool parseWeather(const char* text, std::span<WeatherData> data);
-bool parseWeatherBox(const cJSON* json, WeatherBox& box);
+bool parseWeatherBox(const cJSON* json, WeatherBoxData& box);

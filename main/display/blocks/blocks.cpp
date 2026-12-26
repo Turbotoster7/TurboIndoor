@@ -1,5 +1,8 @@
 #include "blocks.hpp"
 #include <cstdio>
+#include "network/weather.hpp"
+#include <algorithm>
+#include "esp_log.h"
 // fonts 
 #include <cstring>
 
@@ -67,4 +70,70 @@ void IconBox::draw(Display& display) const
             display.drawPixel(x + col, y + row, Color{pixel[0], pixel[1], pixel[2]});
         }
     }
+}
+
+WheatherBox::WheatherBox(const WeatherBoxData& box) : Box(box), color{box.color[0], box.color[1], box.color[2]}, measureColor{box.measureColor[0], box.measureColor[1], box.measureColor[2]}
+{
+    this->fontText = textHelper::findfont(box.font);
+    snprintf(this->label, sizeof(this->label), "%s", box.label);
+    this->fontMeausre = textHelper::findfont(box.measureFont);
+    this->measureid = box.measureid;
+}
+
+void WheatherBox::draw(Display& display) const
+{
+    // 1. texts: "--" stays when there is no such measurement or no data yet
+    char value[16] = "--";
+    const char* unit = "";
+    const auto m = weather.getData(measureid);
+    if (m && m->valid)
+    {
+        snprintf(value, sizeof(value), "%.*f", m->decimals, m->value);
+        unit = m->unit;
+    }
+    char measure[24];
+    snprintf(measure, sizeof(measure), "%s%s", value, unit);
+
+    // 2. sizes of the texts
+    const auto [labelW, labelH] = display.textSize(label, fontText);
+    const auto [measureW, measureH] = display.textSize(measure, fontMeausre);
+    const auto [valueW, valueH] = display.textSize(value, fontMeausre);
+    const auto [unitW, unitH] = display.textSize(unit, fontMeausre);
+
+    // 3. sizes of the layouts: next to each other = add widths, one under another = add heights
+    constexpr int gap = 2;
+    const int space = display.textSize(" ", fontMeausre).first;   // grows with the font of the value
+    const int oneW = labelW + space + measureW;
+    const int oneH = std::max(labelH, measureH);
+    const int twoW = std::max(labelW, measureW);
+    const int twoH = labelH + gap + measureH;
+    const int threeW = std::max({labelW, valueW, unitW});
+    const int threeH = labelH + gap + valueH + (unitH > 0 ? gap + unitH : 0);
+
+    // 4. draw the first layout that fits
+    const int x = getX();
+    const int y = getY();
+    const auto fits = [&](int w, int h) { return w <= getWidth() && h <= getHeight(); };
+
+    if (fits(twoW, twoH))           // label / value + unit
+    {
+        display.drawText(x, y, labelW, labelH, label, fontText, color);
+        display.drawText(x, y + labelH + gap, measureW, measureH, measure, fontMeausre, measureColor);
+        return;
+    }
+    if (fits(threeW, threeH))       // label / value / unit
+    {
+        const int valueY = y + labelH + gap;
+        display.drawText(x, y, labelW, labelH, label, fontText, color);
+        display.drawText(x, valueY, valueW, valueH, value, fontMeausre, measureColor);
+        display.drawText(x, valueY + valueH + gap, unitW, unitH, unit, fontMeausre, measureColor);
+        return;
+    }
+    if (fits(oneW, oneH))           // label value + unit
+    {
+        display.drawText(x, y, labelW, labelH, label, fontText, color);
+        display.drawText(x + labelW + space, y, measureW, measureH, measure, fontMeausre, measureColor);
+        return;
+    }
+    ESP_LOGW("[WeatherBox]", "%s: does not fit in %ux%u", getId(), unsigned(getWidth()), unsigned(getHeight()));
 }

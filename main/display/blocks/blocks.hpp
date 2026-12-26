@@ -68,3 +68,18 @@ class IconBox : public Box
     private:
         std::vector<std::array<uint8_t, 3>> pixels;   // R, G, B, row by row
 };
+
+class WheatherBox : public Box
+{
+    public:
+        explicit WheatherBox(const WeatherBoxData& data);
+        void draw(Display& display) const override;
+
+    private:
+        fonts::Font fontText;
+        fonts::Font fontMeausre;
+        char label[32]{};
+        Color color;
+        Color measureColor;
+        uint8_t measureid{};
+};
