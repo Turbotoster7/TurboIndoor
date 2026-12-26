@@ -13,15 +13,16 @@ static constexpr const char* littlefsTag = "[littlefs]";
 
 namespace 
 {
-    static int b64toInt(char c)
-    {
-        if (c >= 'A' && c <= 'Z') return c - 'A';
-        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
-        if (c >= '0' && c <= '9') return c - '0' + 52;
-        if (c == '+') return 62;
-        if (c == '/') return 63;
-        return -1;
-    }
+    // unused
+    // static int b64toInt(char c)
+    // {
+    //     if (c >= 'A' && c <= 'Z') return c - 'A';
+    //     if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    //     if (c >= '0' && c <= '9') return c - '0' + 52;
+    //     if (c == '+') return 62;
+    //     if (c == '/') return 63;
+    //     return -1;
+    // }
 
 }
 // old - unused
@@ -105,7 +106,7 @@ bool layout::parseLayout(Layout& out)
     std::string temp = memory.getLayout();
     const char* layout = temp.c_str();
     const auto layoutJson = cJSON_Parse(layout);
-    if (layoutJson == nullptr) {ESP_LOGE(TAG, "No Layout turned"); return;}
+    if (layoutJson == nullptr) {ESP_LOGE(TAG, "No Layout turned"); return false;}
     const auto sysJson = cJSON_GetObjectItemCaseSensitive(layoutJson, "system");
     DisplayConf conf{};
     if (parseSystemData(sysJson, conf))
@@ -120,7 +121,7 @@ bool layout::parseLayout(Layout& out)
     }
     else {ESP_LOGE(TAG, "Error creating sys conf");}
     const auto blocks = cJSON_GetObjectItemCaseSensitive(layoutJson, "blocks");
-    if (blocks == nullptr || !cJSON_IsArray(blocks)) {ESP_LOGE(TAG, "There are no blocks !"); cJSON_Delete(layoutJson); return;}
+    if (blocks == nullptr || !cJSON_IsArray(blocks)) {ESP_LOGE(TAG, "There are no blocks !"); cJSON_Delete(layoutJson); return false;}
     const cJSON* block = nullptr;
     cJSON_ArrayForEach(block, blocks) {
         auto box = createBox(block);
@@ -131,5 +132,6 @@ bool layout::parseLayout(Layout& out)
         ldisp.blocks.push_back(std::move(box));
     }
     cJSON_Delete(layoutJson);
+    out = std::move(ldisp);
     return true;
 }
