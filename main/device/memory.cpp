@@ -79,7 +79,7 @@ bool MemoryDriver::saveLayout(const char* layout)
 {
     nvs_handle hanlde;
     esp_err_t err = nvs_open(layoutData, NVS_READWRITE, &hanlde);
-    if (err != ESP_OK) {ESP_LOGE(TAG, "NVS open failed %s", esp_err_to_name(err));}
+    if (err != ESP_OK) {ESP_LOGE(TAG, "NVS open failed %s", esp_err_to_name(err)); return false;}
     if (( nvs_set_str(hanlde, "layout", layout) != ESP_OK || nvs_commit(hanlde) != ESP_OK))
     {
         nvs_close(hanlde);
@@ -88,6 +88,12 @@ bool MemoryDriver::saveLayout(const char* layout)
     }    
     nvs_close(hanlde);
     ESP_LOGI(TAG, "Saved layout to the memory");
+    return true;
+}
+
+std::string MemoryDriver::getLayout()
+{
+    return readString(layoutData, layoutData);
 }
 
 std::pair<float, float> MemoryDriver::getLocationData()
@@ -109,11 +115,11 @@ std::string MemoryDriver::getWifiPassword()
     return readString("password");
 }
 
-std::string MemoryDriver::readString(const char* key)
+std::string MemoryDriver::readString(const char* key, const char* space)
 {
     nvs_handle_t handle;
     // Fails with ESP_ERR_NVS_NOT_FOUND until something was saved
-    if (nvs_open(wifipref, NVS_READONLY, &handle) != ESP_OK)
+    if (nvs_open(space, NVS_READONLY, &handle) != ESP_OK)
     {
         return "";
     }
@@ -137,9 +143,9 @@ std::string MemoryDriver::readString(const char* key)
     return value;
 }
 
-int32_t MemoryDriver::readInt(const char* key){
+int32_t MemoryDriver::readInt(const char* key, const char* space){
     nvs_handle handle;
-    if (nvs_open(loactionData, NVS_READONLY, &handle) != ESP_OK) return 0;
+    if (nvs_open(space, NVS_READONLY, &handle) != ESP_OK) return 0;
     int32_t data {};
     if (nvs_get_i32(handle, key, &data) != ESP_OK) {
         nvs_close(handle);
