@@ -17,6 +17,7 @@ esp_err_t WifiDriver::init()
     ESP_RETURN_ON_ERROR(esp_netif_init(), TAG, "esp_netif_init failed");
     ESP_RETURN_ON_ERROR(esp_event_loop_create_default(), TAG, "Creating event loop failed");
     esp_netif_create_default_wifi_sta();
+    esp_netif_create_default_wifi_ap();
 
     wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
     ESP_RETURN_ON_ERROR(esp_wifi_init(&config), TAG, "esp_wifi_init failed");
@@ -114,6 +115,19 @@ std::string WifiDriver::getPassword() const
 bool WifiDriver::testConnection() const
 {
     return events && (xEventGroupGetBits(events) & CONNECTED_BIT);
+}
+
+esp_err_t WifiDriver::startAP()
+{
+    wifi_config_t configAP{};
+    std::strncpy(reinterpret_cast<char*>(configAP.ap.ssid), ssidAP, sizeof(configAP.ap.ssid));
+    configAP.ap.ssid_len = static_cast<uint8_t>(std::strlen(ssidAP));
+    std::strncpy(reinterpret_cast<char*>(configAP.ap.password), passAP, sizeof(configAP.ap.password));
+    configAP.ap.channel = 1;
+    configAP.ap.max_connection = 2;
+    configAP.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_APSTA), TAG, "set mode failed");
+    return esp_wifi_set_config(WIFI_IF_AP, &configAP);
 }
 
 bool WifiDriver::connect(const std::string& new_ssid, const std::string& new_password)

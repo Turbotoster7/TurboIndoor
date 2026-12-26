@@ -27,6 +27,9 @@ class WifiDriver
 
         std::string ssid = "";
         std::string password = "";
+        static constexpr const char* ssidAP = "TurboIndoor";
+        // shouldnt be here but its my fun project so yeah have a nice day :>
+        static constexpr const char* passAP = "BardzoKochamBasie123";
 
         EventGroupHandle_t events = nullptr;
         std::atomic<bool> connecting{false};
@@ -42,6 +45,7 @@ class WifiDriver
         // void serchConnected();
         std::string getSSID() const;
         std::string getPassword() const;
+        esp_err_t startAP();
         bool testConnection() const;
 
         bool connect(const std::string& new_ssid, const std::string& new_password);
