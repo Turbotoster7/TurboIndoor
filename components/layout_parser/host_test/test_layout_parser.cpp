@@ -809,6 +809,79 @@ static void test_weather_frees_all_memory()
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, afterBad, "wyciek po zlej odpowiedzi");
 }
 
+// ---------- blok pogody ----------
+
+static const char* const kWeatherBox = R"({"id":"uv","x":2,"y":12,"width":60,"height":7,"key":6,"label":"UV",
+"font":"5x7","measureFont":"6x12","color":[10,20,30],"measureColor":[40,50,60]})";
+
+static bool parseWeatherBoxText(const std::string& text, WeatherBoxData& box)
+{
+    cJSON* json = cJSON_Parse(text.c_str());
+    TEST_ASSERT_NOT_NULL_MESSAGE(json, "literowka w JSON-ie w tescie");
+    const bool ok = parseWeatherBox(json, box);
+    cJSON_Delete(json);
+    return ok;
+}
+
+// kWeatherBox z jedna podmiana, zeby w zlym tescie zepsuta byla tylko jedna rzecz
+static std::string weatherBoxWith(const std::string& from, const std::string& to)
+{
+    std::string text = kWeatherBox;
+    const size_t at = text.find(from);
+    TEST_ASSERT_TRUE_MESSAGE(at != std::string::npos, from.c_str());
+    return text.replace(at, from.size(), to);
+}
+
+static void test_weather_box_reads_all_fields()
+{
+    WeatherBoxData box;
+    TEST_ASSERT_TRUE(parseWeatherBoxText(kWeatherBox, box));
+    TEST_ASSERT_EQUAL_STRING("uv", box.id);           // nazwa bloku, nie numer pomiaru
+    TEST_ASSERT_EQUAL_UINT8(6, box.measureid);
+    TEST_ASSERT_EQUAL_UINT8(2, box.x);
+    TEST_ASSERT_EQUAL_UINT8(12, box.y);
+    TEST_ASSERT_EQUAL_UINT8(60, box.width);
+    TEST_ASSERT_EQUAL_UINT8(7, box.height);
+    TEST_ASSERT_EQUAL_STRING("UV", box.label);
+    TEST_ASSERT_EQUAL_STRING("5x7", box.font);
+    TEST_ASSERT_EQUAL_STRING("6x12", box.measureFont);
+    const uint8_t color[] = {10, 20, 30};
+    const uint8_t measureColor[] = {40, 50, 60};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(color, box.color.data(), 3);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(measureColor, box.measureColor.data(), 3);
+}
+
+static void test_weather_box_rejects_missing_field()
+{
+    // zmieniona nazwa = tego pola nie ma
+    for (const char* name : {"key", "label", "font", "measureFont", "color", "measureColor"})
+    {
+        WeatherBoxData box;
+        const std::string quoted = std::string("\"") + name + "\":";
+        TEST_ASSERT_FALSE_MESSAGE(parseWeatherBoxText(weatherBoxWith(quoted, "\"brak\":"), box), name);
+    }
+}
+
+static void test_weather_box_rejects_wrong_key()
+{
+    for (const char* key : {"\"6\"", "\"uv_index_max\"", "-1", "256", "null"})
+    {
+        WeatherBoxData box;
+        TEST_ASSERT_FALSE_MESSAGE(parseWeatherBoxText(weatherBoxWith("\"key\":6", std::string("\"key\":") + key), box), key);
+    }
+}
+
+static void test_weather_box_keeps_old_data_on_error()
+{
+    WeatherBoxData box;
+    TEST_ASSERT_TRUE(parseWeatherBoxText(kWeatherBox, box));
+    // measureFont jest czytany na koncu: reszta jest juz wtedy wczytana, ale nie moze trafic do box
+    std::string text = weatherBoxWith("\"key\":6", "\"key\":1");
+    text.replace(text.find("\"6x12\""), 6, "5");
+    TEST_ASSERT_FALSE(parseWeatherBoxText(text, box));
+    TEST_ASSERT_EQUAL_UINT8(6, box.measureid);
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -883,6 +956,11 @@ int main()
     RUN_TEST(test_weather_status_is_compared_as_text);
     RUN_TEST(test_weather_empty_table);
     RUN_TEST(test_weather_frees_all_memory);
+
+    RUN_TEST(test_weather_box_reads_all_fields);
+    RUN_TEST(test_weather_box_rejects_missing_field);
+    RUN_TEST(test_weather_box_rejects_wrong_key);
+    RUN_TEST(test_weather_box_keeps_old_data_on_error);
 
     return UNITY_END();
 }
