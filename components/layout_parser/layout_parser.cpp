@@ -96,6 +96,7 @@ bool parseSystemData(const cJSON* json, DisplayConf& conf){
     if (length < 0 || length >= static_cast<int>(sizeof(temp.version))) { return false; }
     if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "xRes"), temp.width, 1)) {return false;}
     if (!readUint16(cJSON_GetObjectItemCaseSensitive(json, "yRes"), temp.height, 1)) {return false;}
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "Brightnes"), temp.brightnes, 1)) {return false;}
     conf = temp;
     return true;
 }
@@ -187,3 +188,4 @@ bool parseWeatherBox(const cJSON* json, WeatherBoxData& box)
     box = temp;
     return true;
 }
+
