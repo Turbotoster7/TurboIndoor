@@ -90,6 +90,7 @@ esp_err_t Display::matrixExisting(){
 
 void Display::createConfig()
 {
+    config.double_buffer = true;
     config.panel_width = 64;
     config.panel_height = 64;
     config.layout_cols = panels_x;

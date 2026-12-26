@@ -10,6 +10,7 @@ idf_component_register(
         "network/HTTPClient.cpp"
         "device/memory.cpp"
         "display/display.cpp" 
+        "display/screen.cpp"
         "display/blocks/blocks.cpp"
         "display/parseLayout/layout.cpp"
     INCLUDE_DIRS "."
