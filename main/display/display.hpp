@@ -52,6 +52,7 @@ class Display
         esp_err_t drawText(uint8_t x, uint8_t y, uint8_t boxSizeX, uint8_t boxSizeY, const char* text, const fonts::Font& font, Color color);
         std::pair<uint16_t, uint16_t> textSize(const char* text, const fonts::Font& font);
         // drawPixels(x, y, w, h, rgb)
+        void show();
         
 
 };

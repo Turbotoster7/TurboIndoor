@@ -321,3 +321,5 @@ void Display::drawGlyph(uint16_t x, uint8_t y,
         }
     }
 }
+
+void Display::show() { if (matrix != nullptr) matrix->flip_buffer(); }

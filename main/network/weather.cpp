@@ -99,7 +99,9 @@ void WeatherConnector::getWeather()
         }
         {
             std::lock_guard lock(dataMutex);
+            ESP_LOGI(TAG, "stack left: %u B", unsigned(uxTaskGetStackHighWaterMark(nullptr)));
             if (!parseWeather(lastData.data(), data)) ESP_LOGW(TAG, "bad JSON");
+            
         }
         for (const auto& m : data)
             ESP_LOGI(TAG, "%s %s: %.1f %s%s", m.status, m.key, m.value, m.unit, m.valid ? "" : " (brak)");

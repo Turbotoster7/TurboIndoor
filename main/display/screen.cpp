@@ -14,12 +14,14 @@ void Screen::loop()
         {
             block->draw(display);
         }
+        display.show();
         vTaskDelayUntil(&last, pdMS_TO_TICKS(frameMs));
     }
 }
 
 void Screen::layoutChanged()
 {
+    ESP_LOGI(TAG, "stack left: %u B", unsigned(uxTaskGetStackHighWaterMark(nullptr)));
     if(taskHandler == nullptr) {ESP_LOGE(TAG, "Failed to notify - no task handler"); return;}
     xTaskNotifyGive(taskHandler);
 }

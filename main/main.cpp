@@ -8,6 +8,7 @@
 #include "./device/memory.hpp"
 #include "./display/display.hpp"
 #include "./display/parseLayout/layout.hpp"
+#include "./display/screen.hpp"
 
 #if __has_include("turbo_helper.h")
 #include "turbo_helper.h"
@@ -39,5 +40,6 @@ extern "C" void app_main(void)
         mqtt.start();
     }
     display.init(100, kPanelsx, kPanelsy);
+    screen.init();
     ESP_ERROR_CHECK_WITHOUT_ABORT(weather.init());
 }

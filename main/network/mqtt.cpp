@@ -9,6 +9,8 @@
 #include <string>
 #include <string.h>
 #include "esp_system.h"
+#include "display/screen.hpp"
+#include "device/memory.hpp"
 
 MqttHandler mqtt(wifi);
 
@@ -108,6 +110,11 @@ void MqttHandler::messageComplete(){
              currentTopic, unsigned(rxLen), unsigned(esp_get_free_heap_size()),
              int(rxLen < 40 ? rxLen : 40), rxBuffer);
     // STEP 2: notify the display task here
+    if (std::string_view(currentTopic) == "turboindoor/layout")
+    {
+        const std::string json(rxBuffer, rxLen);     
+        if (memory.saveLayout(json.c_str())) screen.layoutChanged();
+    }
 }
 
 
