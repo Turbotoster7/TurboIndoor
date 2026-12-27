@@ -8,6 +8,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include <vector>
+#include "esp_timer.h"
 
 class WifiDriver
 {
@@ -38,6 +39,10 @@ class WifiDriver
 
         static void onEvent(void* arg, esp_event_base_t base, int32_t id, void* data);
         void handleScanDone(const wifi_event_sta_scan_done_t* info);
+        
+        static constexpr uint64_t retryUs{30 * 1000000ULL}; 
+        esp_timer_handle_t retryTimer = nullptr;
+        static void onRetry(void* arg);
 
     public:
         esp_err_t init();

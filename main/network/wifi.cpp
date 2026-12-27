@@ -7,6 +7,7 @@
 #include "esp_wifi.h"
 #include "esp_wifi_types_generic.h"
 
+
 WifiDriver wifi;
 
 esp_err_t WifiDriver::init()
@@ -32,7 +33,26 @@ esp_err_t WifiDriver::init()
     // Credentials are stored by MemoryDriver, the driver must not keep its own copy in flash
     ESP_RETURN_ON_ERROR(esp_wifi_set_storage(WIFI_STORAGE_RAM), TAG, "esp_wifi_set_storage failed");
     ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "esp_wifi_set_mode failed");
-    return esp_wifi_start();
+    const esp_timer_create_args_t timer_args = {
+    .callback = &onRetry,
+        .arg = nullptr,                     
+        .dispatch_method = ESP_TIMER_TASK,  
+        .name = "retryTimer",
+        .skip_unhandled_events = false
+    };
+    ESP_RETURN_ON_ERROR(esp_timer_create(&timer_args, &retryTimer), TAG, "retry timer create failed");
+    ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "esp_wifi_start failed");
+    return esp_timer_start_periodic(retryTimer, retryUs);
+}
+
+void WifiDriver::onRetry(void* arg)
+{
+    auto* self = static_cast<WifiDriver*>(arg);
+    if (self->connecting || self->testConnection()) return;            
+    if (self->ssid.empty()) return;                                   
+    if (xEventGroupGetBits(self->events) & SCAN_RUNNING_BIT) return;   
+    if (self->apClients() > 0) return;     
+    esp_wifi_connect();
 }
 
 void WifiDriver::handleScanDone(const wifi_event_sta_scan_done_t* info)
@@ -68,6 +88,7 @@ void WifiDriver::onEvent(void* arg, esp_event_base_t base, int32_t id, void* dat
     if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP)
     {
         self->retries = 0;
+        self->autoReconnect = true;
         xEventGroupSetBits(self->events, CONNECTED_BIT);
         return;
     }
