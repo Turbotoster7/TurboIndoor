@@ -96,10 +96,6 @@ esp_err_t Portal::getWifiScan_handler(httpd_req_t* req)
 //     ]
     auto* instance = static_cast<Portal*>(req->user_ctx);
     if (instance == nullptr) return ESP_FAIL;
-    if (instance->wifiDriver.scanNetworks() != ESP_OK) 
-    {
-        ESP_LOGE(TAG, "Failed to scan networks");
-    }
     if (instance->wifiDriver.scanNetworks() != ESP_OK ||
         instance->wifiDriver.waitForScan(pdMS_TO_TICKS(10000)) != ESP_OK)
         {
