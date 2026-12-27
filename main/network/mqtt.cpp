@@ -63,13 +63,14 @@ void MqttHandler::handleData(esp_mqtt_event_handle_t event)
         resetRx();
         // %.*s copies a topic without \0, snprintf truncates it to the array and always adds \0
         snprintf(currentTopic, sizeof(currentTopic), "%.*s", event->topic_len, event->topic);
-        if (total > sizeof(rxBuffer))
+        if (total == 0 || total > kMaxMessageSize)
         {
             ESP_LOGW(TAG, "%s: message %u B > buffer %u B, dropping",
-                     currentTopic, unsigned(total), unsigned(sizeof(rxBuffer)));
+                     currentTopic, unsigned(total), unsigned(kMaxMessageSize));
             rxDropping = true;
             return;
         }
+        rxBuffer.resize(total);
     }
 
     // 2. the rest of a rejected message
@@ -77,7 +78,7 @@ void MqttHandler::handleData(esp_mqtt_event_handle_t event)
 
     // 3. a chunk must start where the previous one ended,
     //    and memcpy must never write past rxBuffer, even if the broker sends nonsense
-    if (offset != rxLen || rxLen + len > sizeof(rxBuffer))
+    if (offset != rxLen || rxLen + len > rxBuffer.size())
     {
         ESP_LOGW(TAG, "bad chunk (offset %u, len %u, have %u), dropping",
                  unsigned(offset), unsigned(len), unsigned(rxLen));
@@ -87,7 +88,7 @@ void MqttHandler::handleData(esp_mqtt_event_handle_t event)
     }
 
     // 4. append
-    memcpy(rxBuffer + rxLen, event->data, len);
+    memcpy(rxBuffer.data() + rxLen, event->data, len);
     rxLen += len;
 
     // 5. complete?
@@ -102,18 +103,22 @@ void MqttHandler::resetRx(){
     rxLen = 0;              // the buffer itself needs no clearing: rxLen says what is valid in it
     currentTopic[0] = '\0';
     rxDropping = false;
+    rxBuffer = std::string();
 }
 
 void MqttHandler::messageComplete(){
     // rxBuffer has no \0: print it with %.*s and a length, never with %s
     ESP_LOGI(TAG, "complete: %s, %u B, free heap %u B, starts: %.*s",
              currentTopic, unsigned(rxLen), unsigned(esp_get_free_heap_size()),
-             int(rxLen < 40 ? rxLen : 40), rxBuffer);
+             int(rxLen < 40 ? rxLen : 40), rxBuffer.c_str());
     // STEP 2: notify the display task here
     if (std::string_view(currentTopic) == "turboindoor/layout")
-    {
-        const std::string json(rxBuffer, rxLen);     
-        if (memory.saveLayoutFS(json.c_str())) screen.layoutChanged();
+    {   
+        if (memory.saveLayoutFS(rxBuffer.c_str()))
+        {
+            rxBuffer = std::string();      // oddaj RAM, zanim ekran zacznie czytać plik
+            screen.layoutChanged();
+        }
     }
 }
 

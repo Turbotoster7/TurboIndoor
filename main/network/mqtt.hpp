@@ -21,8 +21,8 @@ class MqttHandler
         static void onEvent(void *arg, esp_event_base_t base, int32_t id, void *data);
         
         /** making the message from the parts MQTT_EVNT_DATA */
-        static constexpr size_t kMaxMessageSize = 4 * 1024;    // NVS takes at most 4000 B of text anyway
-        char rxBuffer[kMaxMessageSize] = {};
+        static constexpr size_t kMaxMessageSize = 16 * 1024;   // tyle co maxLayout
+        std::string rxBuffer;
         size_t rxLen {0};
         bool rxDropping = false;     // true = current message rejected, skip the rest of its chunks
 

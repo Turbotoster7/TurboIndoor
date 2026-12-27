@@ -45,11 +45,12 @@ esp_err_t MemoryDriver::init()
 }
 
 bool MemoryDriver::saveLayoutFS(const char* layout)
-{
+{   
+    size_t len = strlen(layout);
+    if (len == 0 || len > maxLayout) return false;
     bool ok {true};
     auto f = fopen(layoutTmp, "w");
     if (f == NULL) { ESP_LOGE(TAG, "couldnt save the data"); return false;}
-    size_t len = strlen(layout);
     if (fwrite(layout, 1, len, f) != len) ok = false;
     if (fclose(f) != 0) ok = false;
     if (ok && rename(layoutTmp, layoutFile) != 0) ok = false;
