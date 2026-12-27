@@ -169,6 +169,7 @@ void initConsole()
     esp_console_repl_t* repl = nullptr;
     esp_console_repl_config_t repl_config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
     repl_config.prompt = "Console>";
+    repl_config.task_core_id = 0;
     repl_config.task_stack_size = 6144; // commands run in this task (ping, getaddrinfo, Wi-Fi calls)
 
 #if defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) || defined(CONFIG_ESP_CONSOLE_UART_CUSTOM)
