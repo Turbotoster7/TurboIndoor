@@ -2,10 +2,16 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "cJSON.h"
+#include "device/memory.hpp"
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[]   asm("_binary_index_html_end");
 
 Portal portal(wifi);
+
+std::string Portal::getMemoryLayout()
+{
+    return memory.getLayoutFS();
+}
 
 esp_err_t Portal::init()
 {
@@ -43,6 +49,27 @@ httpd_uri_t Portal::getWifiStatus()
     uri_cfg.user_ctx    = this;
     return uri_cfg;
 }
+
+httpd_uri_t Portal::getLayout()
+{
+    httpd_uri_t uri_cfg = {};
+    uri_cfg.uri         = "/api/layout";
+    uri_cfg.method      = HTTP_GET;
+    uri_cfg.handler     = &Portal::getLayout_handler;
+    uri_cfg.user_ctx    = this;
+    return uri_cfg;
+}
+
+esp_err_t Portal::getLayout_handler(httpd_req_t* req)
+{
+    auto* instance = static_cast<Portal*>(req->user_ctx);
+    if (instance == nullptr) return ESP_FAIL;
+    auto str = instance->getMemoryLayout();
+    if (str.empty()) return httpd_resp_send_404(req);
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, str.c_str(), HTTPD_RESP_USE_STRLEN);
+}
+
 
 esp_err_t Portal::getWifiStatus_handler(httpd_req_t* req)
 {
@@ -85,11 +112,12 @@ bool Portal::start_webserver() {
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.core_id = 0;
+    config.stack_size = 6144;
     
     if (httpd_start(&webserver, &config) != ESP_OK) {
         return false;
     }
-    httpd_uri_t sites[] = { getMain(), getWifiStatus() };
+    httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout() };
 
     for (auto& site : sites)
     {
