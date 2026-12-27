@@ -34,7 +34,7 @@ class WeatherConnector{
 
         // data from fetch
         std::array<char, rxBufferSize> lastData{};
-        std::array<WeatherData, 7> data{{
+        std::array<WeatherData, 16> data{{
             {"temperature_2m",                "C", 0, "current", 0},
             {"relative_humidity_2m",          "%", 0, "current", 1},
             {"weather_code",                  "",  0, "current", 2},
@@ -42,6 +42,15 @@ class WeatherConnector{
             {"weather_code",                  "",  0, "daily",   4},   // todaus
             {"precipitation_probability_max", "%", 0, "daily",   5},
             {"uv_index_max",                  "",  0, "daily",   6},
+            {"apparent_temperature",          "C", 0, "current", 7},
+            {"pressure_msl",                  "hPa", 0, "current", 8},
+            {"wind_speed_10m",                "m/s", 0, "current", 9},
+            {"cloud_cover",                   "%", 0, "current", 10},
+            {"precipitation",                 "mm", 1, "current", 11},
+            {"temperature_2m_max",            "C", 0, "daily",   12},
+            {"temperature_2m_min",            "C", 0, "daily",   13},
+            {"precipitation_sum",             "mm", 1, "daily",   14},
+            {"snowfall_sum",                  "cm", 1, "daily",   15},
         }};
 
         // --- task ---

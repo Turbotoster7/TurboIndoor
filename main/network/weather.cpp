@@ -28,7 +28,7 @@ std::string WeatherConnector::buildURL()
     url += "&current=temperature_2m,apparent_temperature,relative_humidity_2m,"
            "pressure_msl,precipitation,cloud_cover,weather_code,wind_speed_10m,is_day";
     url += "&daily=weather_code,uv_index_max,precipitation_probability_max,"
-           "precipitation_sum,snowfall_sum";
+           "precipitation_sum,snowfall_sum,temperature_2m_max,temperature_2m_min";
     url += "&forecast_days=1&timezone=auto&timeformat=unixtime&wind_speed_unit=ms";
     return url;
 }
@@ -116,7 +116,8 @@ void WeatherConnector::taskWrapper(void* pvParameters) {
 
 esp_err_t WeatherConnector::init()
 {
-    BaseType_t base = xTaskCreatePinnedToCore(taskWrapper, "getWeather", 10240, this, 5, &taskHanlder, 1 );
+    // measured: 3.2 KB used with HTTPS; core 0 together with the rest of the network
+    BaseType_t base = xTaskCreatePinnedToCore(taskWrapper, "getWeather", 6144, this, 4, &taskHanlder, 0);
     ESP_RETURN_ON_FALSE(base == pdPASS, ESP_ERR_NO_MEM, TAG, "task not created");
     return ESP_OK;
 }
