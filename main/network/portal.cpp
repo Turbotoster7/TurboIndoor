@@ -69,6 +69,11 @@ esp_err_t Portal::openAP()
     return esp_timer_start_once(apTimer, apTimeoutUs);
 }
 
+bool Portal::saveNetwork(const std::string& ssid, const std::string& password)
+{
+    return memory.saveWifi(ssid, password);
+}
+
 httpd_uri_t Portal::getMain() {
     httpd_uri_t uri_cfg = {}; 
     uri_cfg.uri      = "/";
@@ -127,6 +132,76 @@ httpd_uri_t Portal::postLocation()
     uri_cfg.user_ctx    = this;
     return uri_cfg;
 }
+
+httpd_uri_t Portal::postWiFisett()
+{
+    httpd_uri_t uri_cfg = {};
+    uri_cfg.uri         = "/api/wifi";
+    uri_cfg.method      = HTTP_POST;
+    uri_cfg.handler     = &Portal::postWiFisett_handler;
+    uri_cfg.user_ctx    = this;
+    return uri_cfg;
+}
+
+esp_err_t Portal::postWiFisett_handler(httpd_req_t* req)
+{
+    auto* instacje = static_cast<Portal*>(req->user_ctx);
+    if(instacje == nullptr) return ESP_FAIL;
+    constexpr size_t kMaxBodyLen = 256;
+    if (req->content_len == 0 || req->content_len > kMaxBodyLen)
+    {
+        ESP_LOGE(TAG, "Wrong data len");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad size");
+        return ESP_FAIL;
+    }
+    const size_t total_len = req->content_len;
+    size_t got {0};
+    std::string body(req->content_len, '\0');
+    int timeouts = 0;
+    constexpr int kMaxTimeouts = 3;
+    // This could be a function however i want to learn it and remember
+    // so i want to rewrite it a little :>
+    while (got < total_len)
+    {
+        const int n = httpd_req_recv(req, &body[got], total_len - got);
+        if (n > 0) {
+            got += static_cast<size_t>(n);
+            timeouts = 0;
+        }
+        else if(n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts <= kMaxTimeouts)
+        {
+            continue;
+        }
+        else {
+            ESP_LOGE(TAG, "ERR receiving data");
+            return ESP_FAIL;
+        }
+    }
+    cJSON* json = cJSON_Parse(body.c_str());
+    const auto ssid = cJSON_GetObjectItemCaseSensitive(json, "ssid");
+    const auto password = cJSON_GetObjectItemCaseSensitive(json, "password");
+    if (!cJSON_IsString(ssid) || !cJSON_IsString(password)){
+        ESP_LOGE(TAG, "Thats not a correct net data!");
+        cJSON_Delete(json);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wrong data");
+    }
+    const std::string ssids = ssid->valuestring;
+    const std::string passs = password->valuestring;
+    cJSON_Delete(json);
+    if (ssids.empty() || ssids.size() > 32 || passs.size() > 64) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wrong data");}
+    if (!instacje->saveNetwork(ssids, passs))
+    {
+        ESP_LOGE(TAG, "Error saving data");
+        return httpd_resp_send_500(req);
+    }
+    // new ssid = restart
+    httpd_resp_sendstr(req, "ok");
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    esp_restart();
+    return ESP_OK;
+}
+
 
 esp_err_t Portal::postLocation_handler(httpd_req_t* req)
 {
@@ -307,7 +382,7 @@ bool Portal::start_webserver() {
         return false;
     }
     httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout(), getWifiScan(), postLayout(), 
-                            postLocation() };
+                            postLocation(), postWiFisett() };
 
     for (auto& site : sites)
     {

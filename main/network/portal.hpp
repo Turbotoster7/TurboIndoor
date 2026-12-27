@@ -24,6 +24,7 @@ class Portal
         void notifyScreen();
         bool saveLayout(const char* body);
         bool saveLocation(const std::pair<float, float>& locationData);
+        bool saveNetwork(const std::string& ssid, const std::string& password);
 
         httpd_handle_t webserver = NULL;
         httpd_uri_t getMain();
@@ -33,7 +34,10 @@ class Portal
         
         httpd_uri_t postLayout();
         httpd_uri_t postLocation();
+        httpd_uri_t postWiFisett();
 
+
+        static esp_err_t postWiFisett_handler(httpd_req_t* req);
         static esp_err_t postLocation_handler(httpd_req_t* req);
         static esp_err_t postLayout_handler(httpd_req_t* req);
         static esp_err_t getMain_handler(httpd_req_t* req);
