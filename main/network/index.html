@@ -1,0 +1,75 @@
+<!-- 
+THIS FILE IS AI GENERATED -->
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurboIndoor - test API</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; background: #111; color: #eee; }
+  h1 { font-size: 22px; } h2 { font-size: 17px; margin: 28px 0 8px; }
+  label { display: block; margin: 8px 0; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; background: #000; color: #eee; border: 1px solid #666; border-radius: 6px; }
+  textarea { font: 13px/1.4 monospace; height: 200px; }
+  button { font: inherit; min-height: 44px; padding: 0 16px; margin: 4px 0; background: #ffc850; color: #111; border: 0; border-radius: 6px; }
+  pre { background: #000; border: 1px solid #444; border-radius: 6px; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>TurboIndoor: test API</h1>
+<p>Odpowiedź płytki:</p>
+<pre id="out" aria-live="polite">jeszcze nic</pre>
+
+<h2>Wi-Fi</h2>
+<button onclick="call('GET', '/api/wifi/status')">Status</button>
+<button onclick="call('GET', '/api/wifi/scan')">Szukaj sieci</button>
+<form onsubmit="send(event, '/api/wifi', f => ({ ssid: f.ssid.value, password: f.password.value }))">
+  <label>Nazwa sieci <input name="ssid" required maxlength="32" autocapitalize="none"></label>
+  <label>Hasło <input name="password" type="password" maxlength="64"></label>
+  <button>Połącz</button>
+</form>
+
+<h2>Lokalizacja</h2>
+<form onsubmit="send(event, '/api/location', f => ({ lat: Number(f.lat.value), lon: Number(f.lon.value) }))">
+  <label>Szerokość <input name="lat" type="number" step="any" min="-90" max="90" value="52.23" required></label>
+  <label>Długość <input name="lon" type="number" step="any" min="-180" max="180" value="21.01" required></label>
+  <button>Zapisz</button>
+</form>
+
+<h2>Layout</h2>
+<form onsubmit="send(event, '/api/layout', f => JSON.parse(f.layout.value))">
+<textarea name="layout" aria-label="Layout JSON" spellcheck="false">{
+  "system": { "version": "v1", "xRes": 64, "yRes": 64, "Brightnes": 60 },
+  "blocks": [
+    { "type": "text", "id": "t1", "x": 0, "y": 0, "width": 64, "height": 8,
+      "text": "TEST API", "font": "font5x7", "color": [103, 210, 226] },
+    { "type": "weather", "id": "w1", "x": 0, "y": 13, "width": 64, "height": 12, "key": 0,
+      "label": "TEMP", "font": "font5x7", "measureFont": "font6x12",
+      "color": [150, 150, 150], "measureColor": [255, 200, 80] }
+  ]
+}</textarea>
+  <button>Wyślij na panel</button>
+</form>
+
+<script>
+const out = document.getElementById('out')
+
+async function call(method, url, body) {
+  out.textContent = method + ' ' + url + ' ...'
+  try {
+    const reply = await fetch(url, { method, body: body && JSON.stringify(body) })
+    out.textContent = method + ' ' + url + '\n' + reply.status + ' ' + reply.statusText + '\n\n' + await reply.text()
+  } catch (error) {
+    out.textContent = method + ' ' + url + '\nBrak odpowiedzi: ' + error.message
+  }
+}
+
+function send(event, url, read) {
+  event.preventDefault()
+  try { call('POST', url, read(event.target)) }
+  catch (error) { out.textContent = 'Zły JSON: ' + error.message }
+}
+</script>
+</body>
+</html>
