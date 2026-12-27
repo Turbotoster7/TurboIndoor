@@ -108,7 +108,6 @@ static int cmdSearchNetworks(int argc, char** argv, std::string& reply)
     if (networks.empty())
     {
         reply = "No networks found\n";
-         ;
         return 0;
     }
     appendf(reply, "%-32s  %5s  %3s  %s\n", "SSID", "RSSI", "CH", "AUTH");

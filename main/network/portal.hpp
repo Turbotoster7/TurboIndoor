@@ -25,10 +25,12 @@ class Portal
         httpd_uri_t getMain();
         httpd_uri_t getWifiStatus();
         httpd_uri_t getLayout();
+        httpd_uri_t getWifiScan();
 
         static esp_err_t getMain_handler(httpd_req_t* req);
         static esp_err_t getWifiStatus_handler(httpd_req_t* req);
         static esp_err_t getLayout_handler(httpd_req_t* req);
+        static esp_err_t getWifiScan_handler(httpd_req_t* req);
 
         WifiDriver& wifiDriver;
         esp_timer_handle_t apTimer = nullptr;

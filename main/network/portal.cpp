@@ -5,6 +5,24 @@
 #include "device/memory.hpp"
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[]   asm("_binary_index_html_end");
+namespace {
+    static const char* authModeToString(wifi_auth_mode_t mode)
+{   
+    switch (mode)
+    {
+        case WIFI_AUTH_OPEN:          return "OPEN";
+        case WIFI_AUTH_WEP:           return "WEP";
+        case WIFI_AUTH_WPA_PSK:       return "WPA";
+        case WIFI_AUTH_WPA2_PSK:      return "WPA2";
+        case WIFI_AUTH_WPA_WPA2_PSK:  return "WPA/WPA2";
+        case WIFI_AUTH_ENTERPRISE:    return "WPA2-Enterprise";
+        case WIFI_AUTH_WPA3_PSK:      return "WPA3";
+        case WIFI_AUTH_WPA2_WPA3_PSK: return "WPA2/WPA3";
+        default:                      return "Other";
+    }
+}
+}
+
 
 Portal portal(wifi);
 
@@ -58,6 +76,59 @@ httpd_uri_t Portal::getLayout()
     uri_cfg.handler     = &Portal::getLayout_handler;
     uri_cfg.user_ctx    = this;
     return uri_cfg;
+}
+
+httpd_uri_t Portal::getWifiScan()
+{
+    httpd_uri_t uri_cfg = {};
+    uri_cfg.uri         = "/api/wifi/scan";
+    uri_cfg.method      = HTTP_GET;
+    uri_cfg.handler     = &Portal::getWifiScan_handler;
+    uri_cfg.user_ctx    = this;
+    return uri_cfg;
+}
+
+esp_err_t Portal::getWifiScan_handler(httpd_req_t* req)
+{
+//     [
+//   {"ssid":"Dom","rssi":-48,"secure":true},
+//   {"ssid":"Kawiarnia","rssi":-83,"secure":false}
+//     ]
+    auto* instance = static_cast<Portal*>(req->user_ctx);
+    if (instance == nullptr) return ESP_FAIL;
+    if (instance->wifiDriver.scanNetworks() != ESP_OK) 
+    {
+        ESP_LOGE(TAG, "Failed to scan networks");
+    }
+    if (instance->wifiDriver.scanNetworks() != ESP_OK ||
+        instance->wifiDriver.waitForScan(pdMS_TO_TICKS(10000)) != ESP_OK)
+        {
+            ESP_LOGE(TAG, "Failed to fetch results");
+            return httpd_resp_send_500(req);
+        }
+    const auto& data = instance->wifiDriver.getScanResults();
+    cJSON* list = cJSON_CreateArray();
+    for (const auto& network : data)
+    {
+        cJSON* item = cJSON_CreateObject();
+        // "SSID", "RSSI", "CH", "AUTH" ap.primary, authModeToString(ap.authmode)
+        cJSON_AddStringToObject(item, "ssid", reinterpret_cast<const char*>(network.ssid));
+        cJSON_AddNumberToObject(item, "rssi", network.rssi);
+        cJSON_AddNumberToObject(item, "ch", network.primary);
+        cJSON_AddStringToObject(item, "auth", authModeToString(network.authmode));
+        cJSON_AddBoolToObject(item, "secure", network.authmode != WIFI_AUTH_OPEN);
+        cJSON_AddItemToArray(list, item);
+    }
+    char* text = cJSON_PrintUnformatted(list);
+    cJSON_Delete(list);
+    if (text == nullptr) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t res = httpd_resp_send(req, text, HTTPD_RESP_USE_STRLEN);
+    cJSON_free(text);
+    return res;
 }
 
 esp_err_t Portal::getLayout_handler(httpd_req_t* req)
@@ -117,7 +188,7 @@ bool Portal::start_webserver() {
     if (httpd_start(&webserver, &config) != ESP_OK) {
         return false;
     }
-    httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout() };
+    httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout(), getWifiScan() };
 
     for (auto& site : sites)
     {
