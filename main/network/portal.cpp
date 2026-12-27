@@ -3,6 +3,8 @@
 #include "esp_log.h"
 #include "cJSON.h"
 #include "device/memory.hpp"
+#include "display/screen.hpp"
+
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[]   asm("_binary_index_html_end");
 namespace {
@@ -29,6 +31,20 @@ Portal portal(wifi);
 std::string Portal::getMemoryLayout()
 {
     return memory.getLayoutFS();
+}
+
+uint32_t Portal::getMaxMemLimit()
+{
+    return memory.maxMem();
+}
+
+void Portal::notifyScreen(){
+    screen.layoutChanged();
+}
+
+bool Portal::saveLayout(const char* body)
+{
+    return memory.saveLayoutFS(body);
 }
 
 esp_err_t Portal::init()
@@ -87,6 +103,48 @@ httpd_uri_t Portal::getWifiScan()
     uri_cfg.user_ctx    = this;
     return uri_cfg;
 }
+
+httpd_uri_t Portal::postLayout()
+{
+    httpd_uri_t uri_cfg = {};
+    uri_cfg.uri         = "/api/layout";
+    uri_cfg.method      = HTTP_POST;
+    uri_cfg.handler     = &Portal::postLayout_handler;
+    uri_cfg.user_ctx    = this;
+    return uri_cfg;
+}
+
+esp_err_t Portal::postLayout_handler(httpd_req_t* req)
+{
+    auto* instance = static_cast<Portal*>(req->user_ctx);
+    if (instance == nullptr) return ESP_FAIL;
+    auto total_len = req->content_len;
+    size_t got {0};
+    if (total_len == 0 || total_len > instance->getMaxMemLimit()){
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wrong size");
+        return ESP_FAIL;
+    }
+    std::string body(req->content_len, '\0');
+    while (got < body.size())
+    {
+        int n = httpd_req_recv(req, body.data() + got, body.size() - got);
+        if (n <= 0) {ESP_LOGE(TAG, "ERR reciving data"); return ESP_FAIL;}
+        got += n;
+    }
+    cJSON* json = cJSON_Parse(body.c_str());
+    bool ok = cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(json, "blocks"));
+    cJSON_Delete(json);
+    if (!ok)
+    {
+        ESP_LOGE(TAG, "This is not a layout! or empty!");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not a layout");
+        return ESP_FAIL;
+    }
+    instance->saveLayout(body.c_str());
+    instance->notifyScreen();
+    return httpd_resp_sendstr(req, "ok");
+}
+
 
 esp_err_t Portal::getWifiScan_handler(httpd_req_t* req)
 {
@@ -184,7 +242,7 @@ bool Portal::start_webserver() {
     if (httpd_start(&webserver, &config) != ESP_OK) {
         return false;
     }
-    httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout(), getWifiScan() };
+    httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout(), getWifiScan(), postLayout() };
 
     for (auto& site : sites)
     {
