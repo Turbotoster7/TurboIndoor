@@ -46,6 +46,10 @@ bool Portal::saveLayout(const char* body)
 {
     return memory.saveLayoutFS(body);
 }
+bool Portal::saveLocation(std::pair<float, float>& locationData)
+{
+    memory.saveLoaction(locationData);
+}
 
 esp_err_t Portal::init()
 {
@@ -114,6 +118,23 @@ httpd_uri_t Portal::postLayout()
     return uri_cfg;
 }
 
+httpd_uri_t Portal::postLocation()
+{
+    httpd_uri_t uri_cfg = {};
+    uri_cfg.uri         = "/api/location";
+    uri_cfg.method      = HTTP_POST;
+    uri_cfg.handler     = &Portal::postLocation_handler;
+    uri_cfg.user_ctx    = this;
+    return uri_cfg;
+}
+
+esp_err_t Portal::postLocation_handler(httpd_req_t* req)
+{
+    auto* instance = static_cast<Portal*>(req->user_ctx);
+    if (instance == nullptr) return ESP_FAIL;
+
+
+}
 esp_err_t Portal::postLayout_handler(httpd_req_t* req)
 {
     auto* instance = static_cast<Portal*>(req->user_ctx);

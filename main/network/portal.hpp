@@ -23,15 +23,18 @@ class Portal
         uint32_t getMaxMemLimit();
         void notifyScreen();
         bool saveLayout(const char* body);
+        bool saveLocation(std::pair<float, float>& locationData);
 
         httpd_handle_t webserver = NULL;
         httpd_uri_t getMain();
         httpd_uri_t getWifiStatus();
         httpd_uri_t getLayout();
         httpd_uri_t getWifiScan();
-
+        
         httpd_uri_t postLayout();
+        httpd_uri_t postLocation();
 
+        static esp_err_t postLocation_handler(httpd_req_t* req);
         static esp_err_t postLayout_handler(httpd_req_t* req);
         static esp_err_t getMain_handler(httpd_req_t* req);
         static esp_err_t getWifiStatus_handler(httpd_req_t* req);
