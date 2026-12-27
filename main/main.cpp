@@ -5,6 +5,7 @@
 #include "./network/wifi.hpp"
 #include "./network/mqtt.hpp"
 #include "./network/weather.hpp"
+#include "./network/portal.hpp"
 #include "./device/memory.hpp"
 #include "./display/display.hpp"
 #include "./display/parseLayout/layout.hpp"
@@ -35,6 +36,7 @@ extern "C" void app_main(void)
     std::string ssid = memory.getWifiSSID();
     std::string password = memory.getWifiPassword();
     wifi.connect(ssid, password);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(portal.init());
     if (mqtt.init() == ESP_OK)
     {
         mqtt.start();

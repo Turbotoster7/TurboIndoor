@@ -46,6 +46,8 @@ class WifiDriver
         std::string getSSID() const;
         std::string getPassword() const;
         esp_err_t startAP();
+        esp_err_t stopAP();
+        int apClients();
         bool testConnection() const;
 
         bool connect(const std::string& new_ssid, const std::string& new_password);

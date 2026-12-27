@@ -130,6 +130,12 @@ esp_err_t WifiDriver::startAP()
     return esp_wifi_set_config(WIFI_IF_AP, &configAP);
 }
 
+esp_err_t WifiDriver::stopAP()
+{
+    ESP_LOGI(TAG, "Stopping AP...");
+    return esp_wifi_set_mode(WIFI_MODE_STA);
+}
+
 bool WifiDriver::connect(const std::string& new_ssid, const std::string& new_password)
 {
     if (new_ssid.empty()) return false;
@@ -177,6 +183,14 @@ bool WifiDriver::connect(const std::string& new_ssid, const std::string& new_pas
     }
     return connected;
 }
+
+int WifiDriver::apClients()
+{
+    wifi_sta_list_t list{};
+    if (esp_wifi_ap_get_sta_list(&list) != ESP_OK) return 0;
+    return  list.num;
+} 
+
 
 esp_err_t WifiDriver::scanNetworks()
 {
