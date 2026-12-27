@@ -170,6 +170,11 @@ std::pair<float, float> MemoryDriver::getLocationData()
     return std::make_pair(latINT / 10000000.0f, lonINT / 10000000.0f);
 }
 
+uint32_t MemoryDriver::maxMem()
+{
+    return maxLayout;
+}
+
 
 std::string MemoryDriver::getWifiSSID()
 {
