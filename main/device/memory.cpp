@@ -90,14 +90,14 @@ std::string MemoryDriver::getLayoutFS()
     return json;
 }
 
-void MemoryDriver::saveWifi(const std::string& ssid, const std::string& password)
+bool MemoryDriver::saveWifi(const std::string& ssid, const std::string& password)
 {
     nvs_handle_t handle;
     esp_err_t err = nvs_open(wifipref, NVS_READWRITE, &handle);
     if (err != ESP_OK)
     {
         ESP_LOGE(TAG, "nvs_open failed: %s", esp_err_to_name(err));
-        return;
+        return false;
     }
 
     err = nvs_set_str(handle, "ssid", ssid.c_str());
@@ -113,8 +113,8 @@ void MemoryDriver::saveWifi(const std::string& ssid, const std::string& password
     {
         ESP_LOGE(TAG, "Saving Wi-Fi credentials failed: %s", esp_err_to_name(err));
     }
-
     nvs_close(handle);
+    return err == ESP_OK;
 }
 
 bool MemoryDriver::saveLoaction(const std::pair<float, float>& data)

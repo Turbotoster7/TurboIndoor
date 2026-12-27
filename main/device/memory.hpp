@@ -22,7 +22,7 @@ class MemoryDriver
     public:
         esp_err_t init();
         // save methods
-        void saveWifi(const std::string& ssid, const std::string& password);
+        bool saveWifi(const std::string& ssid, const std::string& password);
         bool saveLoaction(const std::pair<float, float>& locationData);
         uint32_t maxMem();
         // bool saveLayout(const char* layout); 
