@@ -2,6 +2,7 @@
 #include "esp_err.h"
 #include "esp_timer.h"
 #include "wifi.hpp"
+#include "esp_http_server.h"
 
 class Portal
 {
@@ -9,6 +10,7 @@ class Portal
         explicit Portal(WifiDriver& driver) : wifiDriver(driver) {}
         esp_err_t init();       // raz, przy starcie
         esp_err_t openAP();     // włącz sieć, można wołać wiele razy
+        
 
     private:
         static constexpr const char* TAG = "[PORTAL]";
@@ -18,8 +20,18 @@ class Portal
         static void onTimer(void* arg);
         void tryShutdown();
 
+        httpd_handle_t webserver = NULL;
+        httpd_uri_t getMain();
+        httpd_uri_t getWifiStatus();
+
+        static esp_err_t getMain_handler(httpd_req_t* req);
+        static esp_err_t getWifiStatus_handler(httpd_req_t* req);
+
         WifiDriver& wifiDriver;
         esp_timer_handle_t apTimer = nullptr;
+        bool start_webserver();
+
+
 };
 
 extern Portal portal;
