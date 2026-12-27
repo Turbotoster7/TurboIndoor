@@ -18,3 +18,11 @@ CONFIG_LWIP_STATS=y
 # Custom table: 2x 1.5 MB OTA slots + 896 KB LittleFS storage for layouts (see partitions.csv)
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Core 0 = network, core 1 = drawing (see Screen::init)
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+CONFIG_MQTT_TASK_CORE_SELECTION_ENABLED=y
+CONFIG_MQTT_USE_CORE_0=y
+
+# TLS buffers only while data is moving: without it MQTT leaves too little RAM for the weather
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y

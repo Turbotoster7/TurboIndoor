@@ -15,6 +15,7 @@ idf_component_register(
         "display/parseLayout/layout.cpp"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
+        esp_http_server
         esp_http_client
         console
         esp_app_format
@@ -29,6 +30,7 @@ idf_component_register(
         nvs_flash
         spi_flash
         layout_parser
+    EMBED_TXTFILES "network/index.html"
 )
 
 # turbo_helper only if the top CMakeLists.txt found it (main.cpp checks with __has_include)
