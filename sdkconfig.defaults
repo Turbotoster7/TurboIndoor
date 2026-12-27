@@ -26,3 +26,5 @@ CONFIG_MQTT_USE_CORE_0=y
 
 # TLS buffers only while data is moving: without it MQTT leaves too little RAM for the weather
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+# for network 
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
