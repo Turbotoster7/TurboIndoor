@@ -52,8 +52,13 @@ esp_err_t Portal::getWifiStatus_handler(httpd_req_t* req)
     cJSON_AddBoolToObject(json, "connected", instace->wifiDriver.testConnection());
     auto ssid = instace->wifiDriver.getSSID();
     const char* toJson = ssid.c_str();
-    cJSON_AddStringToObject(json, "ssid:", toJson);
+    cJSON_AddStringToObject(json, "ssid", toJson);
     char *json_str = cJSON_PrintUnformatted(json);
+    if (json_str == nullptr)
+    {
+        cJSON_Delete(json);
+        return httpd_resp_send_500(req);
+    }
     httpd_resp_set_type(req, "application/json");
     esp_err_t res = httpd_resp_send(req, json_str, HTTPD_RESP_USE_STRLEN);
     cJSON_free(json_str);
@@ -67,7 +72,7 @@ esp_err_t Portal::getMain_handler(httpd_req_t* req) {
     if (instance == nullptr) {
         return ESP_FAIL;
     }
-    const size_t html_Size = (index_html_end - index_html_start);
+    const size_t html_Size = (index_html_end - index_html_start - 1);
     httpd_resp_set_type(req, "text/html");
     return httpd_resp_send(req, index_html_start, html_Size);
 }
@@ -84,7 +89,7 @@ bool Portal::start_webserver() {
     if (httpd_start(&webserver, &config) != ESP_OK) {
         return false;
     }
-    httpd_uri_t sites[] = { getMain()} ;
+    httpd_uri_t sites[] = { getMain(), getWifiStatus() };
 
     for (auto& site : sites)
     {
