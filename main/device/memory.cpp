@@ -4,6 +4,8 @@
 #include "esp_check.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include <cstring>
+#include "esp_littlefs.h"
 
 static const char* TAG = "memory";
 
@@ -21,7 +23,44 @@ esp_err_t MemoryDriver::init()
             err = nvs_flash_init();
         }
     }
+    esp_vfs_littlefs_conf_t conf = {
+            .base_path = layoutPath,
+            .partition_label = layoutData,
+            .format_if_mount_failed = true,
+    };
+    auto lfserr = esp_vfs_littlefs_register(&conf);
+    if (lfserr != ESP_OK)
+        {
+                if (lfserr == ESP_FAIL) ESP_LOGE(TAG, "Failed to mount or format filesystem");
+                else if (lfserr == ESP_ERR_NOT_FOUND)  ESP_LOGE(TAG, "Failed to find LittleFS partition");
+                else ESP_LOGE(TAG, "Failed to initialize LittleFS (%s)", esp_err_to_name(lfserr));
+        }
+    else {
+        size_t total {0}, used {0};
+        lfserr = esp_littlefs_info(conf.partition_label, &total, &used);
+        if (lfserr != ESP_OK)  ESP_LOGE(TAG, "Failed to get LittleFS partition information (%s)", esp_err_to_name(lfserr));
+        else ESP_LOGI(TAG, "Partition size: total: %u, used: %u", total, used);
+    }
     return err;
+}
+
+bool MemoryDriver::saveLayoutFS(const char* layout)
+{
+    bool ok {true};
+    auto f = fopen(layoutTmp, "w");
+    if (f == NULL) { ESP_LOGE(TAG, "couldnt save the data"); return false;}
+    size_t len = strlen(layout);
+    if (fwrite(layout, 1, len, f) != len) ok = false;
+    if (fclose(f) != 0) ok = false;
+    if (ok && rename(layoutTmp, layoutFile) != 0) ok = false;
+    if (ok)
+    {
+        ESP_LOGI(TAG, "Saved file!");
+        return true;
+    }
+    ESP_LOGE(TAG, "STH WENT WRONG");
+    return false;
+    
 }
 
 void MemoryDriver::saveWifi(const std::string& ssid, const std::string& password)

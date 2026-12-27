@@ -11,6 +11,9 @@ class MemoryDriver
         static constexpr const char* wifipref = "wifiCFG";
         static constexpr const char* loactionData = "locationCFG";
         static constexpr const char* layoutData = "layout";
+        static constexpr const char* layoutPath = "/layout";
+        static constexpr const char* layoutFile = "/layout/layout.json";
+        static constexpr const char* layoutTmp  = "/layout/layout.tmp";
 
         // its because i want the back compatibilty
         std::string readString(const char* key, const char* space = wifipref);
@@ -22,6 +25,8 @@ class MemoryDriver
         void saveWifi(const std::string& ssid, const std::string& password);
         bool saveLoaction(const std::pair<float, float>& locationData);
         bool saveLayout(const char* layout); 
+
+        bool saveLayoutFS(const char* layout);
 
         std::string getWifiSSID();
         std::string getWifiPassword();       
