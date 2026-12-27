@@ -281,6 +281,7 @@ esp_err_t Portal::postLayout_handler(httpd_req_t* req)
     }
     if (!instance->saveLayout(body.c_str())) return httpd_resp_send_500(req);
     instance->notifyScreen();
+    body = std::string();
     return httpd_resp_sendstr(req, "ok");
 }
 

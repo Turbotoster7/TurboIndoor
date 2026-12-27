@@ -63,7 +63,7 @@ class TextBox : public Box
 class IconBox : public Box
 {
     public:
-        explicit IconBox(const IconData& data);
+        explicit IconBox(IconData&& data);
         void draw(Display& display) const override;
 
     private:

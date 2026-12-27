@@ -55,7 +55,7 @@ void TextBox::draw(Display& display) const
 
 
 // iconBox
-IconBox::IconBox(const IconData& data) : Box(data), pixels(data.pixels) {}
+IconBox::IconBox(IconData&& data) : Box(data), pixels(std::move(data.pixels)) {}
 
 void IconBox::draw(Display& display) const
 {
@@ -106,7 +106,11 @@ void WheatherBox::draw(Display& display) const
     constexpr int gap = 2;
     const int space = display.textSize(" ", fontMeausre).first;   // grows with the font of the value
     const int oneW = labelW + space + measureW;
-    const int oneH = std::max(labelH, measureH);
+    // next to each other the letters stand on one line (the baseline), so the smaller font starts lower
+    const int baseline = std::max(fontText.ascent, fontMeausre.ascent);
+    const int labelDown = baseline - fontText.ascent;
+    const int measureDown = baseline - fontMeausre.ascent;
+    const int oneH = std::max(labelDown + labelH, measureDown + measureH);
     const int twoW = std::max(labelW, measureW);
     const int twoH = labelH + gap + measureH;
     const int threeW = std::max({labelW, valueW, unitW});
@@ -133,8 +137,8 @@ void WheatherBox::draw(Display& display) const
     }
     if (fits(oneW, oneH))           // label value + unit
     {
-        display.drawText(x, y, labelW, labelH, label, fontText, color);
-        display.drawText(x + labelW + space, y, measureW, measureH, measure, fontMeausre, measureColor);
+        display.drawText(x, y + labelDown, labelW, labelH, label, fontText, color);
+        display.drawText(x + labelW + space, y + measureDown, measureW, measureH, measure, fontMeausre, measureColor);
         return;
     }
     ESP_LOGW("[WeatherBox]", "%s: does not fit in %ux%u", getId(), unsigned(getWidth()), unsigned(getHeight()));
@@ -161,7 +165,7 @@ std::unique_ptr<Box> createBox(const cJSON* json)      // json = jeden element z
     {
         IconData data;
         if (!parseImage(json, data)) return nullptr;
-        return std::make_unique<IconBox>(data);
+        return std::make_unique<IconBox>(std::move(data));
     }
     if (type == "weather")
     {

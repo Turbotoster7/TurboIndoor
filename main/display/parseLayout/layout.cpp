@@ -106,6 +106,7 @@ bool layout::parseLayout(Layout& out)
     std::string temp = memory.getLayoutFS();
     const char* layout = temp.c_str();
     const auto layoutJson = cJSON_Parse(layout);
+    temp = std::string();
     if (layoutJson == nullptr) {ESP_LOGE(TAG, "No Layout turned"); return false;}
     const auto sysJson = cJSON_GetObjectItemCaseSensitive(layoutJson, "system");
     DisplayConf conf{};
