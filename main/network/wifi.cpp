@@ -35,7 +35,7 @@ esp_err_t WifiDriver::init()
     ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "esp_wifi_set_mode failed");
     const esp_timer_create_args_t timer_args = {
     .callback = &onRetry,
-        .arg = nullptr,                     
+        .arg = this,                     
         .dispatch_method = ESP_TIMER_TASK,  
         .name = "retryTimer",
         .skip_unhandled_events = false
