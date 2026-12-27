@@ -103,7 +103,7 @@ esp_err_t layout::loadFromFile(const char* path, std::string& json)
 bool layout::parseLayout(Layout& out)
 {
     Layout ldisp{};
-    std::string temp = memory.getLayout();
+    std::string temp = memory.getLayoutFS();
     const char* layout = temp.c_str();
     const auto layoutJson = cJSON_Parse(layout);
     if (layoutJson == nullptr) {ESP_LOGE(TAG, "No Layout turned"); return false;}

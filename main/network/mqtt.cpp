@@ -113,7 +113,7 @@ void MqttHandler::messageComplete(){
     if (std::string_view(currentTopic) == "turboindoor/layout")
     {
         const std::string json(rxBuffer, rxLen);     
-        if (memory.saveLayout(json.c_str())) screen.layoutChanged();
+        if (memory.saveLayoutFS(json.c_str())) screen.layoutChanged();
     }
 }
 
