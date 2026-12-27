@@ -46,9 +46,9 @@ bool Portal::saveLayout(const char* body)
 {
     return memory.saveLayoutFS(body);
 }
-bool Portal::saveLocation(std::pair<float, float>& locationData)
+bool Portal::saveLocation(const std::pair<float, float>& locationData)
 {
-    memory.saveLoaction(locationData);
+    return memory.saveLoaction(locationData);
 }
 
 esp_err_t Portal::init()
@@ -133,8 +133,51 @@ esp_err_t Portal::postLocation_handler(httpd_req_t* req)
     auto* instance = static_cast<Portal*>(req->user_ctx);
     if (instance == nullptr) return ESP_FAIL;
 
+    constexpr size_t kMaxBodyLen = 128;
+    const size_t total_len = req->content_len;
+    if (total_len == 0 || total_len > kMaxBodyLen) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wrong size");
+        return ESP_FAIL;
+    }
+    std::string body(total_len, '\0');
+    size_t got = 0;
+    int timeouts = 0;
+    constexpr int kMaxTimeouts = 3;
 
+    while (got < total_len) {
+        const int n = httpd_req_recv(req, &body[got], total_len - got);
+        if (n > 0) {
+            got += static_cast<size_t>(n);
+            timeouts = 0;
+        } else if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts <= kMaxTimeouts) {
+            continue;
+        } else {
+            ESP_LOGE(TAG, "ERR receiving data");
+            return ESP_FAIL;
+        }
+    }
+    cJSON* json = cJSON_Parse(body.c_str());
+    const cJSON* lat = cJSON_GetObjectItemCaseSensitive(json, "lat");
+    const cJSON* lon = cJSON_GetObjectItemCaseSensitive(json, "lon");
+
+    if (!cJSON_IsNumber(lat) || !cJSON_IsNumber(lon)) {
+        ESP_LOGE(TAG, "Empty or damaged!");
+        cJSON_Delete(json);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wrong data");
+    }
+    const float latf = static_cast<float>(lat->valuedouble);
+    const float lonf = static_cast<float>(lon->valuedouble);
+    cJSON_Delete(json);
+    if (latf < -90 || latf > 90 || lonf < -180 || lonf > 180){
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wrong data");
+    }
+    if (!instance->saveLocation({latf, lonf})) {
+        ESP_LOGE(TAG, "Failed to save location data!");
+        return httpd_resp_send_500(req);
+    }
+    return httpd_resp_sendstr(req, "ok");
 }
+
 esp_err_t Portal::postLayout_handler(httpd_req_t* req)
 {
     auto* instance = static_cast<Portal*>(req->user_ctx);
@@ -161,7 +204,7 @@ esp_err_t Portal::postLayout_handler(httpd_req_t* req)
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not a layout");
         return ESP_FAIL;
     }
-    instance->saveLayout(body.c_str());
+    if (!instance->saveLayout(body.c_str())) return httpd_resp_send_500(req);
     instance->notifyScreen();
     return httpd_resp_sendstr(req, "ok");
 }
@@ -263,7 +306,8 @@ bool Portal::start_webserver() {
     if (httpd_start(&webserver, &config) != ESP_OK) {
         return false;
     }
-    httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout(), getWifiScan(), postLayout() };
+    httpd_uri_t sites[] = { getMain(), getWifiStatus(), getLayout(), getWifiScan(), postLayout(), 
+                            postLocation() };
 
     for (auto& site : sites)
     {

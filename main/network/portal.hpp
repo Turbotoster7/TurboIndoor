@@ -23,7 +23,7 @@ class Portal
         uint32_t getMaxMemLimit();
         void notifyScreen();
         bool saveLayout(const char* body);
-        bool saveLocation(std::pair<float, float>& locationData);
+        bool saveLocation(const std::pair<float, float>& locationData);
 
         httpd_handle_t webserver = NULL;
         httpd_uri_t getMain();
