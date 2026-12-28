@@ -14,7 +14,7 @@ class Portal
 
     private:
         static constexpr const char* TAG = "[PORTAL]";
-        static constexpr uint64_t apTimeoutUs{500 * 1000000ULL};   // 500 s
+        static constexpr uint64_t apTimeoutUs{200 * 1000000ULL};   // 500 s
         static constexpr uint64_t recheckUs{30 * 1000000ULL};      // 30 s
 
         static void onTimer(void* arg);

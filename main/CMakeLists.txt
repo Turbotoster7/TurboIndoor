@@ -15,6 +15,7 @@ idf_component_register(
         "display/parseLayout/layout.cpp"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
+        dns_server
         esp_http_server
         esp_http_client
         console

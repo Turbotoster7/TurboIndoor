@@ -22,9 +22,9 @@ constexpr std::array<uint8_t, 3> color(char letter)
         case 'Y': return {255, 200, 0};         // sun, lightning
         case 'O': return {255, 120, 0};         // sun rays
         case 'M': return {255, 235, 150};       // moon
-        case 'W': return {235, 240, 245};       // cloud, stars
-        case 'G': return {120, 130, 145};       // shadow, dark cloud, fog
-        case 'D': return {65, 75, 95};          // shadow of a dark cloud
+        case 'W': return {255, 255, 255};       // cloud, stars
+        case 'G': return {120, 130, 145};       // shadow of a cloud, fog
+        case 'D': return {65, 75, 95};          // the "no data" cloud
         case 'B': return {30, 120, 255};        // rain
         case 'C': return {130, 215, 255};       // snow
         default:  return {0, 0, 0};
@@ -173,14 +173,14 @@ inline constexpr Icon drizzle{{
 
 // rain
 inline constexpr Icon rain{{
-    "......GGGG......",
-    "....GGGGGGGG....",
-    "...GGGGGGGGGGG..",
+    "......WWWW......",
+    "....WWWWWWWW....",
+    "...WWWWWWWWWWW..",
+    ".WWWWWWWWWWWWWW.",
+    "WWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWW",
+    "GWWWWWWWWWWWWWWG",
     ".GGGGGGGGGGGGGG.",
-    "GGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGG",
-    "DGGGGGGGGGGGGGGD",
-    ".DDDDDDDDDDDDDD.",
     "................",
     "....B....B....B.",
     "...B....B....B..",
@@ -213,14 +213,14 @@ inline constexpr Icon snow{{
 
 // thunderstorm
 inline constexpr Icon storm{{
-    "......GGGG......",
-    "....GGGGGGGG....",
-    "...GGGGGGGGGGG..",
+    "......WWWW......",
+    "....WWWWWWWW....",
+    "...WWWWWWWWWWW..",
+    ".WWWWWWWWWWWWWW.",
+    "WWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWW",
+    "GWWWWWWWWWWWWWWG",
     ".GGGGGGGGGGGGGG.",
-    "GGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGG",
-    "DGGGGGGGGGGGGGGD",
-    ".DDDDDDDDDDDDDD.",
     ".......YYY......",
     ".......YY.......",
     "...B..YY......B.",

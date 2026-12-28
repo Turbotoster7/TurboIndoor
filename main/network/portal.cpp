@@ -4,6 +4,7 @@
 #include "cJSON.h"
 #include "device/memory.hpp"
 #include "display/screen.hpp"
+#include "esp_dns.h"
 
 extern const char index_html_start[] asm("_binary_index_html_gz_start");
 extern const char index_html_end[]   asm("_binary_index_html_gz_end");

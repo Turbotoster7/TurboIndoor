@@ -25,7 +25,7 @@ class WeatherConnector{
         // --- settings ---
         const char* TAG = "[API]";
         static constexpr const char* apiurl = "https://api.open-meteo.com/v1/forecast?";
-        static constexpr uint32_t fetchIntervalMS {5*60*1000};
+        static constexpr uint32_t fetchIntervalMS {20*60*1000};
         static constexpr uint32_t retryIntervalMS {60*1000};    // after a failed fetch
         static constexpr int timeoutMS {10000};
         static constexpr int txBufferSize {1024};               // the URL is longer than half of the default 512
