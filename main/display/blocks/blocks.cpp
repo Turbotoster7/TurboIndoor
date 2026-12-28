@@ -3,6 +3,7 @@
 #include "network/weather.hpp"
 #include <algorithm>
 #include "esp_log.h"
+#include "display/bitmaps/weatherIcons.hpp"
 // fonts 
 #include <cstring>
 #include <memory>
@@ -143,6 +144,64 @@ void WheatherBox::draw(Display& display) const
     }
     ESP_LOGW("[WeatherBox]", "%s: does not fit in %ux%u", getId(), unsigned(getWidth()), unsigned(getHeight()));
 }
+
+WheatherIcon::WheatherIcon(const WeatherIconData& box) : Box(box) {
+    this->measureid = box.measureid;
+}
+
+static const weatherIcons::Icon* pickIcon(int code, bool day)
+{
+    switch (code)
+    {
+        case 0:                                    // czyste niebo
+            return day ? &weatherIcons::sun : &weatherIcons::moon;
+        case 1:
+        case 2:                                    // trochę chmur
+            return day ? &weatherIcons::partlyDay : &weatherIcons::partlyNight;
+        case 3:                                    // pochmurno
+            return &weatherIcons::cloud;
+        case 45:
+        case 48:                                   // mgła
+            return &weatherIcons::fog;
+        case 51 ... 57:                            // mżawka
+            return &weatherIcons::drizzle;
+        case 61 ... 67:                            // deszcz
+        case 80 ... 82:                            // przelotny deszcz
+            return &weatherIcons::rain;
+        case 71 ... 77:                            // śnieg
+        case 85:
+        case 86:                                   // przelotny śnieg
+            return &weatherIcons::snow;
+        case 95 ... 99:                            // burza
+            return &weatherIcons::storm;
+        default:                                   
+            return &weatherIcons::noData;
+    }
+}
+
+void WheatherIcon::draw(Display& display) const
+{
+    const weatherIcons::Icon* icon = &weatherIcons::noData;
+    const auto m = weather.getData(measureid);
+    if (m && m->valid)
+    {
+        const bool day = measureid == 4 || weather.getData(3)->value != 0;
+        icon = pickIcon(static_cast<int>(m->value), day);
+    }
+    for (int row = 0; row < weatherIcons::size; row++)
+    {
+        for (int col = 0; col < weatherIcons::size; col++)
+        {
+            const char letter = icon->rows[row][col];
+            if (letter == '.') continue;                    
+            const auto c = weatherIcons::color(letter);     
+            display.drawPixel(getX() + col, getY() + row, Color{c[0], c[1], c[2]});
+        }
+    }
+    
+}
+
+
 std::unique_ptr<Box> createBox(const cJSON* json)      // json = jeden element z "Boxes"
 {
     const cJSON* item = cJSON_GetObjectItemCaseSensitive(json, "type");
@@ -172,6 +231,12 @@ std::unique_ptr<Box> createBox(const cJSON* json)      // json = jeden element z
         WeatherBoxData data;
         if (!parseWeatherBox(json, data)) return nullptr;
         return std::make_unique<WheatherBox>(data);
+    }
+    if (type == "weatherIcon")
+    {
+        WeatherIconData data;
+        if (!parseWeatherIconBox(json, data)) return nullptr;
+        return std::make_unique<WheatherIcon>(data);
     }
 
     return nullptr;                                    // nieznany typ

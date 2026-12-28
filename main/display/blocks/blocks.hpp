@@ -85,4 +85,14 @@ class WheatherBox : public Box
         uint8_t measureid{};
 };
 
+class WheatherIcon : public Box
+{
+    public:
+        explicit WheatherIcon(const WeatherIconData& data);
+        void draw(Display& display) const override;
+
+    private: 
+        uint8_t measureid{200};
+};
+
 std::unique_ptr<Box> createBox(const cJSON* json);
