@@ -1,5 +1,6 @@
 #include "display.hpp"
 #include <cstdint>
+#include "driver/gpio.h"
 #include "esp_check.h"
 #include "esp_err.h"
 #include "esp_heap_caps.h"
@@ -92,6 +93,7 @@ void Display::createConfig()
 {
     config.double_buffer = true;
     config.panel_width = 64;
+    config.output_clock_speed = Hub75ClockSpeed::HZ_8M;   // ESP32: max is 10 MHz, 8 gives a real 6.67 MHz
     config.panel_height = 64;
     config.layout_cols = panels_x;
     config.layout_rows = panels_y;
@@ -124,6 +126,12 @@ void Display::createConfig()
 esp_err_t Display::initMatrix(uint8_t brightness)
 {
     ESP_RETURN_ON_FALSE(matrix->begin(), ESP_ERR_INVALID_RESPONSE, diodeTag, "Failed to inint matrix");
+    // begin() sets the strongest pin drive; weaker edges make less noise next to the Wi-Fi antenna
+    const auto& p = config.pins;
+    for (int pin : {p.r1, p.g1, p.b1, p.r2, p.g2, p.b2, p.a, p.b, p.c, p.d, p.e, p.lat, p.oe, p.clk})
+    {
+        if (pin >= 0) gpio_set_drive_capability(static_cast<gpio_num_t>(pin), GPIO_DRIVE_CAP_1);
+    }
     ESP_LOGI(diodeTag, "matrix init ok");
     return ESP_OK;
 }
