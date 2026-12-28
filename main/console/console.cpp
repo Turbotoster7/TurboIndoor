@@ -5,6 +5,7 @@
 #include <string>
 #include "esp_err.h"
 #include "esp_wifi.h"
+#include "linenoise/linenoise.h"
 #include "../network/mqtt.hpp"
 #include "../network/broker.hpp"
 #include <map>
@@ -60,9 +61,7 @@ static int cmdWifiStatus(int argc, char** argv, std::string& reply)
     }
 
     auto ssid = wifi.getSSID();
-    auto password = wifi.getPassword();
     reply += "SSID:" + ssid;
-    printf("command = /wifi-status reply: \n %s Password: %s \n", reply.c_str(), password.c_str());
     return 0;
 }
 
@@ -195,5 +194,6 @@ void initConsole()
     registerCommand("/mqtt-status", &cmdMqttStatus, "checks the status of the mqtt connection.");
     registerCommand("/mqtt-reconnect", &cmdMqttReconnect, "Force mqtt to reconnect" );
 
+    linenoiseSetDumbMode(1);
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
 }
