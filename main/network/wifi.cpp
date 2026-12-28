@@ -42,6 +42,7 @@ esp_err_t WifiDriver::init()
     };
     ESP_RETURN_ON_ERROR(esp_timer_create(&timer_args, &retryTimer), TAG, "retry timer create failed");
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "esp_wifi_start failed");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_ps(WIFI_PS_NONE), TAG, "set ps failed");
     return esp_timer_start_periodic(retryTimer, retryUs);
 }
 
@@ -52,6 +53,9 @@ void WifiDriver::onRetry(void* arg)
     if (self->ssid.empty()) return;                                   
     if (xEventGroupGetBits(self->events) & SCAN_RUNNING_BIT) return;   
     if (self->apClients() > 0) return;     
+    wifi_ap_record_t ap{};
+    // joined, still waiting for an IP: do not break it
+    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) return;  
     esp_wifi_connect();
 }
 
@@ -89,6 +93,8 @@ void WifiDriver::onEvent(void* arg, esp_event_base_t base, int32_t id, void* dat
     {
         self->retries = 0;
         self->autoReconnect = true;
+        wifi_ap_record_t ap{};
+        if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) ESP_LOGI(self->TAG, "got IP, rssi %d, channel %u", ap.rssi, unsigned(ap.primary));
         xEventGroupSetBits(self->events, CONNECTED_BIT);
         return;
     }
