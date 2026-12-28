@@ -231,4 +231,24 @@ inline constexpr Icon storm{{
     "................",
 }};
 
+// no weather yet
+inline constexpr Icon noData{{
+    "................",
+    "................",
+    "......DDDD......",
+    "....DDDDDDDD....",
+    "...DDDWWWDDDDD..",
+    ".DDDDWDDDWDDDDD.",
+    "DDDDDDDDDWDDDDDD",
+    "DDDDDDDWWDDDDDDD",
+    "DDDDDDDWDDDDDDDD",
+    "DDDDDDDDDDDDDDDD",
+    "DDDDDDDWDDDDDDDD",
+    ".DDDDDDDDDDDDDD.",
+    ".DDDDDDDDDDDDDD.",
+    "................",
+    "................",
+    "................",
+}};
+
 }  // namespace weatherIcons
