@@ -41,7 +41,7 @@ extern "C" void app_main(void)
     {
         mqtt.start();
     }
-    display.init(100, kPanelsx, kPanelsy);
+    display.init(50, kPanelsx, kPanelsy);     // 50 %: the panel runs from a 5 V 3 A supply
     screen.init();
     ESP_ERROR_CHECK_WITHOUT_ABORT(weather.init());
 }

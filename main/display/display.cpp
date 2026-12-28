@@ -95,10 +95,7 @@ void Display::createConfig()
     config.panel_height = 64;
     config.layout_cols = panels_x;
     config.layout_rows = panels_y;
-    // Our panel is a "four-scan" 64x64 (16 row addresses, not 32), the same setting ekoslupek_soft
-    // uses for it (FOUR_SCAN_64PX_HIGH). ekoslupek says FM6124; esp-hub75 has no FM6124 init yet,
-    // and the old library sends FM6124 and FM6126A the same init sequence, so FM6126A it is.
-    config.scan_wiring = Hub75ScanWiring::SCAN_1_8_64PX_HIGH;
+    config.scan_wiring = Hub75ScanWiring::STANDARD_TWO_SCAN;
     config.shift_driver = Hub75ShiftDriver::FM6126A;
     config.brightness = helpers::percentToRaw(brightness);
 
