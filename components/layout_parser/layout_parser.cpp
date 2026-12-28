@@ -189,3 +189,12 @@ bool parseWeatherBox(const cJSON* json, WeatherBoxData& box)
     return true;
 }
 
+bool parseWeatherIconBox(const cJSON* json, WeatherIconData& box)
+{
+    WeatherIconData temp{};
+    if(!readBox(json, temp)) return false;
+    if (!readUint8(cJSON_GetObjectItemCaseSensitive(json, "key"), temp.measureid)) { return false; }
+    if (temp.measureid != 2 && temp.measureid != 4) return false; 
+    box = temp;
+    return true;
+}
