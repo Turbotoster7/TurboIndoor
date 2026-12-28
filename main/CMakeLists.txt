@@ -30,7 +30,7 @@ idf_component_register(
         nvs_flash
         spi_flash
         layout_parser
-    EMBED_TXTFILES "network/index.html"
+    EMBED_FILES "../front/dist/index.html.gz"
 )
 
 # turbo_helper only if the top CMakeLists.txt found it (main.cpp checks with __has_include)

@@ -5,8 +5,8 @@
 #include "device/memory.hpp"
 #include "display/screen.hpp"
 
-extern const char index_html_start[] asm("_binary_index_html_start");
-extern const char index_html_end[]   asm("_binary_index_html_end");
+extern const char index_html_start[] asm("_binary_index_html_gz_start");
+extern const char index_html_end[]   asm("_binary_index_html_gz_end");
 namespace {
     static const char* authModeToString(wifi_auth_mode_t mode)
 {   
@@ -364,8 +364,9 @@ esp_err_t Portal::getMain_handler(httpd_req_t* req) {
     if (instance == nullptr) {
         return ESP_FAIL;
     }
-    const size_t html_Size = (index_html_end - index_html_start - 1);
+    const size_t html_Size = (index_html_end - index_html_start);
     httpd_resp_set_type(req, "text/html");
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
     return httpd_resp_send(req, index_html_start, html_Size);
 }
 
