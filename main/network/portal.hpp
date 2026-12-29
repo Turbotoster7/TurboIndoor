@@ -3,6 +3,8 @@
 #include "esp_timer.h"
 #include "wifi.hpp"
 #include "esp_http_server.h"
+#include "esp_netif.h"
+#include "dns_server.h"
 
 class Portal
 {
@@ -16,7 +18,9 @@ class Portal
         static constexpr const char* TAG = "[PORTAL]";
         static constexpr uint64_t apTimeoutUs{200 * 1000000ULL};   // 500 s
         static constexpr uint64_t recheckUs{30 * 1000000ULL};      // 30 s
+        dns_server_handle_t dns = nullptr;
 
+        static esp_err_t notFound_handler(httpd_req_t* req, httpd_err_code_t err);
         static void onTimer(void* arg);
         void tryShutdown();
         std::string getMemoryLayout();

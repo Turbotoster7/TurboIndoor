@@ -17,3 +17,4 @@ dependencies:
   espressif/mqtt: '*'
   esphome/esp-hub75: ^0.3.6
   joltwallet/littlefs: ^1.23.4
+  espressif/mdns: '*'

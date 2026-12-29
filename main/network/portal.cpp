@@ -4,7 +4,7 @@
 #include "cJSON.h"
 #include "device/memory.hpp"
 #include "display/screen.hpp"
-#include "esp_dns.h"
+#include "mdns.h"
 
 extern const char index_html_start[] asm("_binary_index_html_gz_start");
 extern const char index_html_end[]   asm("_binary_index_html_gz_end");
@@ -60,14 +60,36 @@ esp_err_t Portal::init()
     args.name = "ap_timeout";
     ESP_RETURN_ON_ERROR(esp_timer_create(&args, &apTimer), TAG, "timer create failed");
     if (!start_webserver()) {ESP_LOGE(TAG, "Failed to start webserver");}
+    if (mdns_init() == ESP_OK)
+    {
+        mdns_hostname_set("turboindoor");                              
+        mdns_service_add(nullptr, "_http", "_tcp", 80, nullptr, 0);
+    }
+    else ESP_LOGE(TAG, "mDNS start failed");
     return openAP();
 }
 
 esp_err_t Portal::openAP()
 {
     ESP_RETURN_ON_ERROR(wifiDriver.startAP(), TAG, "AP start failed");
-    esp_timer_stop(apTimer);                              // gdy już tykał, licz od nowa
+    if (dns == nullptr)
+    {
+        dns_server_config_t cfg{};
+        cfg.num_of_entries = 1;
+        cfg.item[0].name = "*";
+        cfg.item[0].if_key = "WIFI_AP_DEF";
+        dns = start_dns_server(&cfg);
+        if (dns == nullptr) ESP_LOGE(TAG, "DNS start failed");
+    }
+    esp_timer_stop(apTimer); 
     return esp_timer_start_once(apTimer, apTimeoutUs);
+}
+
+esp_err_t Portal::notFound_handler(httpd_req_t* req, httpd_err_code_t err)
+{
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+    return httpd_resp_sendstr(req, "Opening portal");
 }
 
 bool Portal::saveNetwork(const std::string& ssid, const std::string& password)
@@ -380,6 +402,8 @@ bool Portal::start_webserver() {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.core_id = 0;
     config.stack_size = 6144;
+    config.max_open_sockets = 4;
+    config.lru_purge_enable = true;
     
     if (httpd_start(&webserver, &config) != ESP_OK) {
         return false;
@@ -395,6 +419,7 @@ bool Portal::start_webserver() {
             return false;
         }
     }
+    httpd_register_err_handler(webserver, HTTPD_404_NOT_FOUND, &Portal::notFound_handler);
     return true;
 }
 
