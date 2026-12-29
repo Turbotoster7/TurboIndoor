@@ -2,9 +2,14 @@
 #include "esp_err.h"
 #include "esp_check.h"
 #include "esp_crt_bundle.h"
+#include "esp_app_desc.h"
 #include "esp_http_client.h"
+#include <cstring>
+#include "esp_https_ota.h"
+#include "esp_system.h"
 
 OtaUpdate::OtaUpdate(WifiDriver& wifi) : wifiDriver(wifi) {};
+OtaUpdate ota(wifi);
 
 bool OtaUpdate::checkUpdate()
 {
@@ -18,6 +23,8 @@ bool OtaUpdate::checkUpdate()
     }
     int cLen = esp_http_client_fetch_headers(client);
     int code = esp_http_client_get_status_code(client);
+    bool updatePending = false;
+    char versionBuffer[32];
     if (code == 200 && cLen > 0)
     {
         auto len = esp_http_client_read(client, versionBuffer, sizeof(versionBuffer) - 1);
@@ -25,26 +32,43 @@ bool OtaUpdate::checkUpdate()
         {
             versionBuffer[len] = '\0';
             versionBuffer[strcspn(versionBuffer, "\r\n ")] = 0;
-            // TODO dodac zapisywanie wersji do NVS, tutaj odczyt i sprawdzenie nowej wersji zamkniecie polaczenia 
-            // i w sumie to tyle. Wrocic potem do petli
+            std::string myVersion = esp_app_get_description()->version;
+            if (versionBuffer[0] != '\0' && std::strcmp(versionBuffer, myVersion.c_str()) != 0)
+            {
+                ESP_LOGI(TAG, "updooooot pending");
+                updatePending = true;
+            }
         }
     }
-    return true;
+    else ESP_LOGW(TAG, "version.txt: HTTP %d", code);
+    esp_http_client_close(client);
+    esp_http_client_cleanup(client);
+    return updatePending;
+}
+
+void OtaUpdate::install()
+{
+    esp_http_client_config_t http = config; 
+    http.url = FIRMWARE_URL;
+    http.timeout_ms = 15000;
+    http.keep_alive_enable = true;
+
+    esp_https_ota_config_t otaConfig = {};
+    otaConfig.http_config = &http;
+
+    ESP_LOGI(TAG, "downloading...");
+    esp_err_t err = esp_https_ota(&otaConfig);  
+    if (err == ESP_OK) esp_restart();
+    ESP_LOGE(TAG, "update failed: %s", esp_err_to_name(err));
 }
 
 void OtaUpdate::update()
 {
-    if(wifi.testConnection()) {
-        // the wifi is connected so we can try
-        if(checkUpdate())
-        {
-
-        }
-        else {}
+    while (true)
+    {
+        vTaskDelay(pdMS_TO_TICKS(waitPeriod));
+        if (wifiDriver.testConnection() && checkUpdate()) install();
     }
-
-
-    vTaskDelay(pdMS_TO_TICKS(waitPeriod));
 }
 
 esp_err_t OtaUpdate::init()
@@ -54,7 +78,7 @@ esp_err_t OtaUpdate::init()
     config.timeout_ms = 5000;
     config.crt_bundle_attach = esp_crt_bundle_attach;
 
-    auto base = xTaskCreatePinnedToCore(TaskWrapper, "AutoUpdate", 500, this, 5, &taskHanlder, 1);
+    auto base = xTaskCreatePinnedToCore(TaskWrapper, "AutoUpdate", 8192, this, 5, &taskHanlder, 1);
     ESP_RETURN_ON_FALSE(base == pdPASS, ESP_ERR_NO_MEM, TAG, "task not created");
     return ESP_OK;
 }

@@ -10,6 +10,8 @@
 #include "./display/display.hpp"
 #include "./display/parseLayout/layout.hpp"
 #include "./display/screen.hpp"
+#include "esp_app_desc.h"
+#include "./network/ota.hpp"
 
 #if __has_include("turbo_helper.h")
 #include "turbo_helper.h"
@@ -25,6 +27,7 @@ extern "C" void app_main(void)
     // Telemetry lines for TurboESP32Helper on the console. Not fatal: the frame works without it.
     ESP_ERROR_CHECK_WITHOUT_ABORT(turbo_helper_start());
 #endif
+    ESP_LOGI("APP", "version %s", esp_app_get_description()->version);
     ESP_ERROR_CHECK(memory.init());
     ESP_ERROR_CHECK(wifi.init());
 
@@ -44,4 +47,5 @@ extern "C" void app_main(void)
     display.init(50, kPanelsx, kPanelsy);     // 50 %: the panel runs from a 5 V 3 A supply
     screen.init();
     ESP_ERROR_CHECK_WITHOUT_ABORT(weather.init());
+    ESP_ERROR_CHECK_WITHOUT_ABORT(ota.init());
 }
