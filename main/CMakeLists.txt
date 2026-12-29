@@ -8,6 +8,7 @@ idf_component_register(
         "network/mqtt.cpp"
         "network/weather.cpp"
         "network/portal.cpp"
+        "network/ota.cpp"
         "device/memory.cpp"
         "display/display.cpp" 
         "display/screen.cpp"
