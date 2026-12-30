@@ -18,5 +18,7 @@ __pycache__/
 # Scratch program for trying things out on the PC
 play/
 
-# Web app (React), kept out of the repo
-front/
+# Web app (React): only the built page the firmware embeds is kept from dist
+front/node_modules/
+front/dist/*
+!front/dist/index.html.gz
