@@ -11,8 +11,29 @@
 #include "esp_system.h"
 #include "display/screen.hpp"
 #include "device/memory.hpp"
+#include "console/console.hpp"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
 
 MqttHandler mqtt(wifi);
+
+// The queue copies raw bytes, so a plain char array and not std::string
+struct RemoteCmd { char line[128]; };
+static QueueHandle_t s_cmdQueue = nullptr;
+
+// Runs the commands from turboindoor/cmd, so a slow one (/ping, /wifi-scan) does not block the MQTT task
+static void commandTask(void*)
+{
+    RemoteCmd cmd;
+    while (true)
+    {
+        if (xQueueReceive(s_cmdQueue, &cmd, portMAX_DELAY) != pdTRUE) continue;
+        std::string reply;
+        runRemoteCommand(cmd.line, reply);
+        if (!reply.empty()) mqtt.mqttPublish(reply, 1, false);
+    }
+}
 
 esp_err_t MqttHandler::init()
 {
@@ -36,6 +57,18 @@ esp_err_t MqttHandler::init()
 esp_err_t MqttHandler::start()
 {
     ESP_RETURN_ON_FALSE(client, ESP_ERR_INVALID_STATE, TAG, "Client not initialized, call init() first");
+    if (s_cmdQueue == nullptr) // only once, also when start() is called again
+    {
+        s_cmdQueue = xQueueCreate(4, sizeof(RemoteCmd));
+        ESP_RETURN_ON_FALSE(s_cmdQueue, ESP_ERR_NO_MEM, TAG, "command queue not created");
+        if (xTaskCreatePinnedToCore(&commandTask, "remote_cmd", 6144, nullptr, 3, nullptr, 0) != pdPASS)
+        {
+            vQueueDelete(s_cmdQueue);
+            s_cmdQueue = nullptr;
+            ESP_LOGE(TAG, "command task not created");
+            return ESP_ERR_NO_MEM;
+        }
+    }
     ESP_RETURN_ON_ERROR(esp_mqtt_client_start(client), TAG, "esp_mqtt_client_start failed");
     return ESP_OK;
 }
@@ -63,6 +96,12 @@ void MqttHandler::handleData(esp_mqtt_event_handle_t event)
         resetRx();
         // %.*s copies a topic without \0, snprintf truncates it to the array and always adds \0
         snprintf(currentTopic, sizeof(currentTopic), "%.*s", event->topic_len, event->topic);
+        if (event->retain && std::string_view(currentTopic) == "turboindoor/cmd")
+        {
+            ESP_LOGW(TAG, "retained command, dropping");
+            rxDropping = true;
+            return;
+        }
         if (total == 0 || total > kMaxMessageSize)
         {
             ESP_LOGW(TAG, "%s: message %u B > buffer %u B, dropping",
@@ -120,6 +159,18 @@ void MqttHandler::messageComplete(){
             screen.layoutChanged();
         }
     }
+    if (std::string_view(currentTopic) == "turboindoor/cmd")
+    {
+        RemoteCmd cmd;
+        if (rxBuffer.size() >= sizeof(cmd.line))
+        {
+            ESP_LOGW(TAG, "command too long, dropping");
+            return;
+        }
+        snprintf(cmd.line, sizeof(cmd.line), "%s", rxBuffer.c_str());
+        // 0 = do not wait: this is the MQTT task
+        if (xQueueSend(s_cmdQueue, &cmd, 0) != pdTRUE) ESP_LOGW(TAG, "command queue full, dropping");
+    }
 }
 
 
@@ -137,7 +188,6 @@ esp_err_t MqttHandler::tryReconnect()
     ESP_RETURN_ON_FALSE(client, ESP_ERR_INVALID_STATE, TAG, "Client not initialized");
     return esp_mqtt_client_reconnect(client);
 }
-
 
 void MqttHandler::onEvent(void *arg, esp_event_base_t base, int32_t id, void *data)
 {

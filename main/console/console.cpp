@@ -9,18 +9,37 @@
 #include "../network/mqtt.hpp"
 #include "../network/broker.hpp"
 #include <map>
+#include <mutex>
 
 
 static std::map<std::string, CommandFunc> s_remoteCommands;
+// One command at a time: the console and MQTT tasks share the static argtables
+static std::mutex s_commandMutex;
 
 static int runFromConsole(void* context, int argc, char** argv)
 {
     CommandFunc func = *static_cast<CommandFunc*>(context);
     std::string reply;
+    std::lock_guard<std::mutex> lock(s_commandMutex);
     int ret = func(argc, argv, reply);
     if (!reply.empty()) printf("%s\n", reply.c_str());
     return ret;
 }
+
+int runRemoteCommand(const std::string& line, std::string& reply){
+    auto lineStrip = line;
+    char* argv[8] = {};
+    auto argc = esp_console_split_argv(lineStrip.data(), argv, sizeof(argv) / sizeof(argv[0]));
+    if (argc == 0) return 1;
+    auto it = s_remoteCommands.find(argv[0]);
+    if(it == s_remoteCommands.end()) {
+        reply = "Incorrect command";
+        return 1;
+    }
+    std::lock_guard<std::mutex> lock(s_commandMutex);
+    return it->second(argc, argv, reply);
+}
+
 
 static int cmdConnectWifi(int argc, char** argv, std::string& reply)
 {

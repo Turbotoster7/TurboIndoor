@@ -32,3 +32,4 @@ void registerCommand(const char* name, CommandFunc func, const char* help, const
 
 void registerSystemCommands();
 void registerNetworkCommands();
+int runRemoteCommand(const std::string& line, std::string& reply);
