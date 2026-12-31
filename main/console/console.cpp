@@ -8,6 +8,7 @@
 #include "linenoise/linenoise.h"
 #include "../network/mqtt.hpp"
 #include "../network/broker.hpp"
+#include "../network/ota.hpp"
 #include <map>
 #include <mutex>
 
@@ -165,6 +166,16 @@ static int cmdMqttReconnect(int argc, char** argv, std::string& reply)
     return 1;
 }
 
+static int cmdUpdate(int argc, char** argv, std::string& reply)
+{
+    if (!ota.checkNow())
+    {
+        reply = "Updates are off, see the [UPDATE] error in the log";
+        return 1;
+    }
+    reply = "Checking for a new version";
+    return 0;
+}
 
 void registerCommand(const char* name, CommandFunc func, const char* help, const char* hint, void* argtable)
 {
@@ -212,6 +223,7 @@ void initConsole()
     // mqtt
     registerCommand("/mqtt-status", &cmdMqttStatus, "checks the status of the mqtt connection.");
     registerCommand("/mqtt-reconnect", &cmdMqttReconnect, "Force mqtt to reconnect" );
+    registerCommand("/update", &cmdUpdate, "Checks for a new firmware now and installs it");
 
     linenoiseSetDumbMode(1);
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
