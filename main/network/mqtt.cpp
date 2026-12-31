@@ -142,7 +142,7 @@ void MqttHandler::resetRx(){
     rxLen = 0;              // the buffer itself needs no clearing: rxLen says what is valid in it
     currentTopic[0] = '\0';
     rxDropping = false;
-    rxBuffer = std::string();
+    std::string().swap(rxBuffer);   // gives the RAM back
 }
 
 void MqttHandler::messageComplete(){
@@ -155,7 +155,7 @@ void MqttHandler::messageComplete(){
     {   
         if (memory.saveLayoutFS(rxBuffer.c_str()))
         {
-            rxBuffer = std::string();      // oddaj RAM, zanim ekran zacznie czytać plik
+            std::string().swap(rxBuffer);  // oddaj RAM, zanim ekran zacznie czytać plik
             screen.layoutChanged();
         }
     }

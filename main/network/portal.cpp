@@ -303,8 +303,8 @@ esp_err_t Portal::postLayout_handler(httpd_req_t* req)
         return ESP_FAIL;
     }
     if (!instance->saveLayout(body.c_str())) return httpd_resp_send_500(req);
+    std::string().swap(body);   // body = std::string() would keep the buffer; free it before the screen reads the file
     instance->notifyScreen();
-    body = std::string();
     return httpd_resp_sendstr(req, "ok");
 }
 
