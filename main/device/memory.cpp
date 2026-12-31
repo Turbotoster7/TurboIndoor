@@ -5,6 +5,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include <cstring>
+#include <cstdlib>
 #include "esp_littlefs.h"
 
 static const char* TAG = "memory";
@@ -80,6 +81,15 @@ std::string MemoryDriver::getLayoutFS()
         fclose(f);
         return "";
     }
+    // std::string restarts the board when RAM runs out, so ask malloc first (volatile: or the compiler drops the check)
+    void* volatile probe = std::malloc(size + 1);
+    if (probe == nullptr)
+    {
+        ESP_LOGE(TAG, "Not enough RAM for the layout: %ld B", size);
+        fclose(f);
+        return "";
+    }
+    std::free(probe);
     std::string json(size, '\0');
     size_t got = fread(json.data(), 1, json.size(), f);
     fclose(f);
