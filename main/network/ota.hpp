@@ -10,9 +10,9 @@
 class OtaUpdate{
     private:
         static constexpr const char* TAG = "UPDATE";
-        static constexpr const char* VERSION_URL = "";
-        static constexpr const char* FIRMWARE_URL = "";
-        static constexpr uint32_t    waitPeriod = 30000; 
+        static constexpr const char* VERSION_URL = "https://turboconect.pl/turboindoor/version.txt";
+        static constexpr const char* FIRMWARE_URL = "https://turboconect.pl/turboindoor/TurboFreak.bin";
+        static constexpr uint32_t    waitPeriod = 30 * 60 * 1000;   // 30 min
         
 
         static void TaskWrapper(void* pvParameters);
@@ -26,5 +26,6 @@ class OtaUpdate{
     public:
         OtaUpdate(WifiDriver& wifi);
         esp_err_t init();       // starts the task
+        bool checkNow();        // wakes the task, does not wait for the result
 };
 extern OtaUpdate ota;

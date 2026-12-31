@@ -1,4 +1,5 @@
 #include "ota.hpp"
+#include "ota_login.hpp"
 #include "esp_err.h"
 #include "esp_check.h"
 #include "esp_crt_bundle.h"
@@ -38,6 +39,7 @@ bool OtaUpdate::checkUpdate()
                 ESP_LOGI(TAG, "updooooot pending");
                 updatePending = true;
             }
+            else ESP_LOGI(TAG, "version %s is up to date", myVersion.c_str());
         }
     }
     else ESP_LOGW(TAG, "version.txt: HTTP %d", code);
@@ -66,17 +68,29 @@ void OtaUpdate::update()
 {
     while (true)
     {
-        vTaskDelay(pdMS_TO_TICKS(waitPeriod));
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(waitPeriod));    // checkNow() ends the wait earlier
         if (wifiDriver.testConnection() && checkUpdate()) install();
     }
 }
 
+bool OtaUpdate::checkNow()
+{
+    if (taskHanlder == nullptr) return false;
+    xTaskNotifyGive(taskHanlder);
+    return true;
+}
+
 esp_err_t OtaUpdate::init()
 {   
+    ESP_RETURN_ON_FALSE(otaPass[0] != '\0', ESP_ERR_INVALID_STATE, TAG, "otaPass is empty, fill it in ota_login.hpp");
     config = {};
     config.url = VERSION_URL;
     config.timeout_ms = 5000;
     config.crt_bundle_attach = esp_crt_bundle_attach;
+    // install() copies this config, so the firmware download logs in too
+    config.username = otaUser;
+    config.password = otaPass;
+    config.auth_type = HTTP_AUTH_TYPE_BASIC;
 
     auto base = xTaskCreatePinnedToCore(TaskWrapper, "AutoUpdate", 8192, this, 5, &taskHanlder, 1);
     ESP_RETURN_ON_FALSE(base == pdPASS, ESP_ERR_NO_MEM, TAG, "task not created");
