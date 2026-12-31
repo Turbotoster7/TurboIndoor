@@ -223,7 +223,11 @@ std::unique_ptr<Box> createBox(const cJSON* json)      // json = jeden element z
     if (type == "icon")
     {
         IconData data;
-        if (!parseImage(json, data)) return nullptr;
+        if (!parseImage(json, data))
+        {
+            ESP_LOGE("blocks", "icon skipped: bad data or not enough RAM");
+            return nullptr;
+        }
         return std::make_unique<IconBox>(std::move(data));
     }
     if (type == "weather")
