@@ -1,6 +1,7 @@
 #include "weather.hpp"
 #include "esp_err.h"
 #include "wifi.hpp"
+#include "mqtt.hpp"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "device/memory.hpp"
@@ -90,6 +91,8 @@ void WeatherConnector::getWeather()
             vTaskDelay(pdMS_TO_TICKS(30000));
             continue;
         }
+        // we are waiting for mqtt to establish connection
+        for (int i = 0; i < 30 && !mqtt.isConnected(); ++i) vTaskDelay(pdMS_TO_TICKS(500));
 
         if (!fetchWeather())
         {
