@@ -140,6 +140,10 @@ bool parseImage(const cJSON* json, IconData& box){
     const cJSON* pixels = cJSON_GetObjectItemCaseSensitive(json, "pixels");
     if (!cJSON_IsString(pixels)) return false;
     if (std::strlen(pixels->valuestring) < temp.width * temp.height * 4u) return false;
+    // resize() restarts the board when RAM runs out, so ask malloc first (volatile: or the compiler drops the check)
+    void* volatile probe = std::malloc(temp.width * temp.height * sizeof(temp.pixels[0]));
+    if (probe == nullptr) return false;
+    std::free(probe);
     temp.pixels.resize(temp.width * temp.height);
     if (!decodeBase64(pixels->valuestring, temp.pixels)) return false;
 
