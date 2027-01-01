@@ -120,6 +120,99 @@ bool enoughRam(size_t bytes)
     return probe != nullptr;
 }
 
+// Goes through the JSON letter by letter and swaps the text of "pixels" for [offset,length]
+class PixelCutter
+{
+    public:
+        explicit PixelCutter(std::string* out) : out(out) {}    // nullptr = only count the size
+
+        void feed(char c)
+        {
+            const size_t here = position++;
+            const bool escaped = escape;
+            escape = c == '\\' && !escaped && state != State::plain;
+            switch (state)
+            {
+                case State::plain:
+                    if (c == '"')
+                    {
+                        state = afterPixels && colon ? State::picture : State::text;
+                        start = here + 1;
+                        afterPixels = colon = false;
+                        if (state == State::picture) return;
+                    }
+                    else if (c == ':') colon = true;
+                    else if (c != ' ' && c != '\n' && c != '\r' && c != '\t') afterPixels = colon = false;
+                    break;
+                case State::text:
+                    if (c == '"' && !escaped)
+                    {
+                        state = State::plain;
+                        afterPixels = matching == key.size() && here - start == key.size();
+                        matching = 0;
+                    }
+                    else if (matching < key.size() && here - start == matching && c == key[matching]) matching++;
+                    break;
+                case State::picture:
+                    if (c == '"' && !escaped)
+                    {
+                        char place[32];
+                        const int n = std::snprintf(place, sizeof(place), "[%u,%u]", unsigned(start), unsigned(here - start));
+                        put({place, size_t(n)});
+                        state = State::plain;
+                    }
+                    return;
+            }
+            put({&c, 1});
+        }
+        size_t size() const { return written; }
+
+    private:
+        enum class State { plain, text, picture };
+        static constexpr std::string_view key = "pixels";
+
+        void put(std::string_view text)
+        {
+            written += text.size();
+            if (out != nullptr) out->append(text);
+        }
+
+        std::string* out;
+        State state = State::plain;
+        size_t position = 0, start = 0, matching = 0, written = 0;
+        bool escape = false, afterPixels = false, colon = false;
+};
+
+static size_t cutPixels(FILE* file, std::string* out)
+{
+    if (std::fseek(file, 0, SEEK_SET) != 0) return 0;
+    PixelCutter cutter(out);
+    char part[256];
+    size_t n;
+    while ((n = std::fread(part, 1, sizeof(part), file)) > 0)
+        for (size_t i = 0; i < n; i++) cutter.feed(part[i]);
+    return std::ferror(file) ? 0 : cutter.size();
+}
+
+bool readLayoutText(FILE* file, std::string& out)
+{
+    const size_t size = cutPixels(file, nullptr);   // first only count, so the text is allocated once
+    if (size == 0 || !enoughRam(size + 1)) return false;
+    out.clear();
+    out.reserve(size);
+    return cutPixels(file, &out) == size;
+}
+
+bool isLayout(FILE* file)
+{
+    std::string text;
+    if (!readLayoutText(file, text)) return false;
+    cJSON* json = cJSON_Parse(text.c_str());
+    const bool ok = cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(json, "blocks"));
+    cJSON_Delete(json);
+    return ok;
+}
+
 bool parseSystemData(const cJSON* json, DisplayConf& conf){
     DisplayConf temp{};
     if (!cJSON_IsObject(json)) {return false;}

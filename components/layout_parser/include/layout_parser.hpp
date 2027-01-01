@@ -72,10 +72,15 @@ struct WeatherIconData : BoxData
 // false = malloc would fail. Ask before std::string or std::vector: they restart the board when RAM runs out
 bool enoughRam(size_t bytes);
 
+// Reads a layout file, but every "pixels":"<base64>" becomes "pixels":[offset,length]. A big picture
+// stays in the file and never sits in RAM as text. false = read error or not enough RAM
+bool readLayoutText(FILE* file, std::string& out);
+bool isLayout(FILE* file);      // correct JSON with "blocks"?
+
 bool parseSeparator(const cJSON* json, SeparatorData& box);
 bool parseSystemData(const cJSON* json, DisplayConf& conf);
 bool parseText(const cJSON*, TextData& box);
-// "pixels" is base64 text, or [offset, length] of that text in file
+// "pixels" is base64 text, or [offset, length] of that text in file (see readLayoutText)
 bool parseImage(const cJSON*, IconData& box, FILE* file = nullptr);
 bool parseWeather(const char* text, std::span<WeatherData> data, std::optional<int>* utcOffset = nullptr);
 bool parseWeatherBox(const cJSON* json, WeatherBoxData& box);
