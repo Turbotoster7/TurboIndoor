@@ -202,6 +202,14 @@ void WheatherIcon::draw(Display& display) const
 }
 
 
+ClockBox::ClockBox(const ClockData& data)
+    : Box(data), font(textHelper::findfont(data.font)), color{data.color[0], data.color[1], data.color[2]} {}
+
+void ClockBox::draw(Display& display) const
+{
+    display.drawText(getX(), getY(), getWidth(), getHeight(), weather.fetchTime().c_str(), font, color);
+}
+
 std::unique_ptr<Box> createBox(const cJSON* json, FILE* file)      // json = jeden element z "Boxes"
 {
     const cJSON* item = cJSON_GetObjectItemCaseSensitive(json, "type");
@@ -241,6 +249,12 @@ std::unique_ptr<Box> createBox(const cJSON* json, FILE* file)      // json = jed
         WeatherIconData data;
         if (!parseWeatherIconBox(json, data)) return nullptr;
         return std::make_unique<WheatherIcon>(data);
+    }
+    if (type == "clock")
+    {
+        ClockData data;
+        if (!parseClock(json, data)) return nullptr;
+        return std::make_unique<ClockBox>(data);
     }
 
     return nullptr;                                    // nieznany typ

@@ -64,6 +64,12 @@ struct WeatherBoxData : BoxData
     std::array<uint8_t, 3> measureColor{};
 };
 
+struct ClockData : BoxData
+{
+    std::array<uint8_t, 3> color{};
+    char font[64]{};
+};
+
 struct WeatherIconData : BoxData
 {
     uint8_t measureid{};
@@ -85,3 +91,4 @@ bool parseImage(const cJSON*, IconData& box, FILE* file = nullptr);
 bool parseWeather(const char* text, std::span<WeatherData> data, std::optional<int>* utcOffset = nullptr);
 bool parseWeatherBox(const cJSON* json, WeatherBoxData& box);
 bool parseWeatherIconBox(const cJSON* json, WeatherIconData& box);
+bool parseClock(const cJSON* json, ClockData& box);

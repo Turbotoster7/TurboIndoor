@@ -323,6 +323,16 @@ bool parseWeatherBox(const cJSON* json, WeatherBoxData& box)
     return true;
 }
 
+bool parseClock(const cJSON* json, ClockData& box)
+{
+    ClockData temp{};
+    if (!readBox(json, temp)) return false;
+    if (!readColor(cJSON_GetObjectItemCaseSensitive(json, "color"), temp.color)) return false;
+    if (!readText(cJSON_GetObjectItemCaseSensitive(json, "font"), temp.font)) return false;
+    box = temp;
+    return true;
+}
+
 bool parseWeatherIconBox(const cJSON* json, WeatherIconData& box)
 {
     WeatherIconData temp{};

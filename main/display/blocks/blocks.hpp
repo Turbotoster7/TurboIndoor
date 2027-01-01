@@ -95,5 +95,16 @@ class WheatherIcon : public Box
         uint8_t measureid{200};
 };
 
+class ClockBox : public Box
+{
+    public:
+        explicit ClockBox(const ClockData& data);
+        void draw(Display& display) const override;
+
+    private:
+        fonts::Font font;
+        Color color;
+};
+
 // file = the layout file when json comes from readLayoutText()
 std::unique_ptr<Box> createBox(const cJSON* json, FILE* file = nullptr);

@@ -556,7 +556,27 @@ static void assertPixel(const IconData& box, size_t index, uint8_t r, uint8_t g,
     TEST_ASSERT_EQUAL_UINT8(b, box.pixels[index][2]);
 }
 
-// ---------- strefa czasowa ----------
+// ---------- zegar ----------
+
+static bool parseClockText(const char* text, ClockData& box)
+{
+    cJSON* json = cJSON_Parse(text);
+    const bool ok = parseClock(json, box);
+    cJSON_Delete(json);
+    return ok;
+}
+
+static void test_clock_reads_all_fields()
+{
+    ClockData box;
+    TEST_ASSERT_TRUE(parseClockText(R"({"type":"clock","id":"b1","x":2,"y":3,"width":30,"height":12,"font":"font6x12","color":[1,2,3]})", box));
+    TEST_ASSERT_EQUAL_STRING("b1", box.id);
+    TEST_ASSERT_EQUAL_UINT8(30, box.width);
+    TEST_ASSERT_EQUAL_STRING("font6x12", box.font);
+    TEST_ASSERT_EQUAL_UINT8(3, box.color[2]);
+    TEST_ASSERT_FALSE(parseClockText(R"({"id":"b1","x":2,"y":3,"width":30,"height":12,"color":[1,2,3]})", box));
+    TEST_ASSERT_FALSE(parseClockText(R"({"id":"b1","x":2,"y":3,"width":30,"height":12,"font":"font6x12"})", box));
+}
 
 static void test_weather_reads_utc_offset()
 {
@@ -1027,6 +1047,7 @@ int main()
     RUN_TEST(test_image_rejects_wrong_length);
     RUN_TEST(test_image_rejects_wrong_character);
     RUN_TEST(test_image_rejects_missing_or_wrong_pixels);
+    RUN_TEST(test_clock_reads_all_fields);
     RUN_TEST(test_weather_reads_utc_offset);
     RUN_TEST(test_file_image_same_as_from_text);
     RUN_TEST(test_file_text_without_pictures_is_unchanged);
