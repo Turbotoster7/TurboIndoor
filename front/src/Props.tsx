@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { COLORS, FONTS, MEASURE_NAMES } from './data'
 import {
-  arrange, byteLength, decodePixels, editContent, encodePixels, fitOf, fitted, hasGlyph, inside, isEmpty, limitBytes, MAX_BYTES, shapeOf, SIZE,
+  arrange, byteLength, decodePixels, editContent, encodePixels, fitOf, fitted, hasGlyph, inside, isEmpty, limitBytes, MAX_BYTES, SAMPLE_TIME, shapeOf, SIZE,
   type Block, type FontName, type IconBlock, type RGB,
 } from './engine'
 import { drawPicture, iconOfSide, PICTURES, resizeIcon } from './pictures'
@@ -9,15 +9,15 @@ import { Btn, Dialog, Hold, Mini, PixelText, Stepper, WeatherPicture } from './u
 
 const hex = (c: RGB) => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('')
 const rgb = (h: string): RGB => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as RGB
-export const NAMES = { text: 'Tekst', separator: 'Linia', icon: 'Ikona', weather: 'Pogoda', weatherIcon: 'Ikona pogody' }
+export const NAMES = { text: 'Tekst', separator: 'Linia', icon: 'Ikona', weather: 'Pogoda', weatherIcon: 'Ikona pogody', clock: 'Zegar' }
 export const nameOf = (b: Block) => b.type === 'text' ? b.text || 'Pusty tekst' : b.type === 'weather' ? b.label || 'Pogoda bez podpisu'
-  : b.type === 'icon' ? PICTURES.find(p => 'pic:' + p.name === b.src)?.label ?? 'Ikona' : b.type === 'weatherIcon' ? (b.key === 4 ? 'Ikona pogody (dziś)' : 'Ikona pogody (teraz)') : 'Linia'
+  : b.type === 'icon' ? PICTURES.find(p => 'pic:' + p.name === b.src)?.label ?? 'Ikona' : b.type === 'weatherIcon' ? (b.key === 4 ? 'Ikona pogody (dziś)' : 'Ikona pogody (teraz)') : b.type === 'clock' ? 'Zegar' : 'Linia'
 
 export function problemOf(b: Block): string | null {
   if (isEmpty(b)) return b.type === 'text' ? 'Wpisz tekst, inaczej panel pominie ten blok.' : 'Wpisz podpis, inaczej panel pominie ten blok.'
   const f = fitOf(b)
   if (f === 'ok') return null
-  return b.type === 'weather' && f === 'hidden' ? 'Pomiar nie mieści się w bloku i na panelu go nie widać.' : 'Tekst nie mieści się w bloku.'
+  return b.type === 'weather' && f === 'hidden' ? 'Pomiar nie mieści się w bloku i na panelu go nie widać.' : b.type === 'clock' ? 'Godzina nie mieści się w bloku.' : 'Tekst nie mieści się w bloku.'
 }
 
 function Colors({ label, value, onChange }: { label: string; value: RGB; onChange: (c: RGB, key: string) => void }) {
@@ -123,6 +123,10 @@ export default function Props({ b, tab, set, onCopy, onDelete, onOrder, onMeasur
         <Words label="Tekst" long value={b.text} max={127} fonts={b.font} onChange={text => edit({ text }, 'text')} />
         <Fonts label="Wielkość liter" value={b.font} sample={b.text} onChange={font => edit({ font })} />
       </>}
+      {b.type === 'clock' && <>
+        <Fonts label="Wielkość cyfr" value={b.font} sample={SAMPLE_TIME} onChange={font => edit({ font })} />
+        <p className="hint">Panel sam pobiera godzinę z internetu, a strefę czasową bierze z miejsca ustawionego dla pogody. Zanim ją pobierze, pokazuje --:--.</p>
+      </>}
       {b.type === 'weather' && measure !== null && <>
         <label className="field"><span className="lab">Co pokazać</span>
           <select value={b.key} onChange={e => onMeasure(+e.target.value)}>
@@ -159,7 +163,7 @@ export default function Props({ b, tab, set, onCopy, onDelete, onOrder, onMeasur
     {(all || tab === 'color') && <>
       {b.type === 'icon' && !all && <p className="hint">Kolory ikony zmienisz, wybierając „Narysuj” w zakładce Treść.</p>}
       {b.type === 'weatherIcon' && !all && <p className="hint">Ta ikona ma stałe kolory.</p>}
-      {(b.type === 'text' || b.type === 'separator') && <Colors label="Kolor" value={b.color} onChange={(color, k) => set({ ...b, color }, k && k + b.id)} />}
+      {(b.type === 'text' || b.type === 'separator' || b.type === 'clock') && <Colors label="Kolor" value={b.color} onChange={(color, k) => set({ ...b, color }, k && k + b.id)} />}
       {b.type === 'weather' && <>
         <Colors label="Kolor pomiaru" value={b.measureColor} onChange={(measureColor, k) => set({ ...b, measureColor }, k && k + b.id)} />
         <Colors label="Kolor podpisu" value={b.color} onChange={(color, k) => set({ ...b, color }, k && k + b.id)} />

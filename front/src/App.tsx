@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { board, demo, Rejected, type Api, type Status } from './api'
 import { MEASURE_NAMES, TEMPLATES } from './data'
-import { arrange, byteLength, editContent, findPlace, fromBoard, ICON_SIZE, inside, MAX_BYTES, newId, SIZE, toBoard, type Block, type IconBlock } from './engine'
+import { arrange, byteLength, clockSize, editContent, findPlace, fromBoard, ICON_SIZE, inside, MAX_BYTES, newId, SIZE, toBoard, type Block, type IconBlock } from './engine'
 import Panel from './Panel'
 import { drawPicture, iconOfSide, readImage } from './pictures'
 import { JsonWindow, MeasureWindow } from './Windows'
@@ -125,6 +125,7 @@ export default function App() {
       : type === 'separator' ? { type, ...make(SIZE, 1), color: [150, 150, 150] }
         : type === 'icon' ? { type, ...make(16, 16), pixels: drawPicture('sun', 16, 16), src: 'pic:sun' }
           : type === 'weatherIcon' ? { type, ...make(ICON_SIZE, ICON_SIZE), key }
+          : type === 'clock' ? { type, ...make(...clockSize('font6x12')), font: 'font6x12', color: [255, 255, 255] }
           : { type, ...make(...weatherSize(key, m.short)), key, label: m.short, font: 'font5x7', measureFont: 'font6x12', color: [150, 150, 150], measureColor: [255, 200, 80] }
     change(l => ({ ...l, blocks: [...l.blocks, b] }))
     select(id); setTab('content'); setAnnounce(`Dodano: ${NAMES[type]}`)
@@ -215,6 +216,7 @@ export default function App() {
   // ---------- pieces ----------
   const palette = <div className="palette">
     <button type="button" onClick={() => setModal('newweather')}><Icon name="weather" /><b>Pogoda</b></button>
+    <button type="button" onClick={() => add('clock')}><Icon name="clock" /><b>Zegar</b></button>
     <button type="button" onClick={() => add('text')}><Icon name="text" /><b>Tekst</b></button>
     <button type="button" onClick={() => add('icon')}><Icon name="icon" /><b>Ikona</b></button>
     <button type="button" onClick={() => pickFile.current!.click()}><Icon name="upload" /><b>Wgraj PNG</b></button>

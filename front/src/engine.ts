@@ -17,7 +17,9 @@ export type WeatherBlock = Base & {
 /** The panel picks the picture itself from the weather code; key: 2 = now, 4 = today. Always 16 x 16. */
 export type WeatherIconBlock = Base & { type: 'weatherIcon'; key: number }
 export const ICON_SIZE = 16
-export type Block = TextBlock | SeparatorBlock | IconBlock | WeatherBlock | WeatherIconBlock
+/** HH:MM; the panel takes the time from the internet and the time zone from the weather */
+export type ClockBlock = Base & { type: 'clock'; font: FontName; color: RGB }
+export type Block = TextBlock | SeparatorBlock | IconBlock | WeatherBlock | WeatherIconBlock | ClockBlock
 export type Layout = { brightness: number; blocks: Block[] }
 export type Weather = Record<number, number | null>
 
@@ -144,9 +146,9 @@ function drawBlock(plot: Plot, b: Block, weather: Weather): Fit {
     rows.forEach((row, j) => Array.from(row).forEach((c, i) => { if (c !== '.') plot(x + i, y + j, iconColors[c]) }))
     return x + ICON_SIZE > SIZE || y + ICON_SIZE > SIZE ? 'cut' : 'ok'
   }
-  if (b.type === 'text') {
+  if (b.type === 'text' || b.type === 'clock') {
     let any = false
-    const all = drawText((px, py, c) => { any = true; plot(px, py, c) }, x, y, w, h, b.text, b.font, b.color)
+    const all = drawText((px, py, c) => { any = true; plot(px, py, c) }, x, y, w, h, b.type === 'clock' ? SAMPLE_TIME : b.text, b.font, b.color)
     return all ? 'ok' : any ? 'cut' : 'hidden'
   }
   const s = weatherShape(b, weather)
@@ -218,11 +220,12 @@ export function blockProblem(b: Block): string | null {
   switch (b.type) {
     case 'text': return text('text', b.text, 127) ?? text('font', b.font, 63) ?? color('color', b.color)
     case 'separator': return color('color', b.color)
+    case 'clock': return text('font', b.font, 63) ?? color('color', b.color)
     case 'icon': return typeof b.pixels === 'string' && decodePixels(b.pixels).length === b.width * b.height * 3 ? null : 'pole "pixels" nie zgadza się z rozmiarem (szerokość × wysokość × 3 bajty w base64)'
     case 'weather': return (isByte(b.key) ? null : 'pole "key" musi być numerem pomiaru') ?? text('label', b.label, 31) ?? text('font', b.font, 63)
       ?? text('measureFont', b.measureFont, 63) ?? color('color', b.color) ?? color('measureColor', b.measureColor)
     case 'weatherIcon': return b.key === 2 || b.key === 4 ? null : 'pole "key" musi być równe 2 (pogoda teraz) albo 4 (pogoda na dziś)'
-    default: return 'pole "type" musi być jednym z: text, separator, icon, weather, weatherIcon'
+    default: return 'pole "type" musi być jednym z: text, separator, icon, weather, weatherIcon, clock'
   }
 }
 
@@ -272,9 +275,15 @@ export function newId(used: string[]): string {
 export const SAMPLE: Weather = { 0: 21, 1: 48, 2: 2, 3: 1, 4: 3, 5: 30, 6: 4, 7: 19, 8: 1013, 9: 4, 10: 40, 11: 0.2, 12: 24, 13: 12, 14: 1.5, 15: 0 }
 const WIDEST: Weather = { 0: -25, 1: 100, 2: 99, 3: 1, 4: 99, 5: 100, 6: 11, 7: -25, 8: 1040, 9: 25, 10: 100, 11: 12.5, 12: -25, 13: -25, 14: 45.5, 15: 25.5 }
 
+export const SAMPLE_TIME = '12:34'
+/** The widest hour (or "--:--") in this font, so the clock does not vanish at 20:00. */
+export const clockSize = (font: FontName): [number, number] =>
+  [Math.max(...Array.from('0123456789-', d => textSize(`${d}${d}:${d}${d}`, font)[0])), getFont(font).height]
+
 /** Weather is checked with the widest value too, so it does not vanish on a frosty day. */
 export function fitOf(b: Block): Fit {
   const now = render([b], SAMPLE).fits[b.id]
+  if (b.type === 'clock') { const [w, h] = clockSize(b.font); return now === 'ok' && (w > b.width || h > b.height) ? 'cut' : now }
   if (b.type !== 'weather' || now !== 'ok') return now
   return render([b], WIDEST).fits[b.id]
 }
@@ -295,7 +304,8 @@ export function fitted(b: Block, keep?: WeatherShape): Block | null {
     if (w <= SIZE && !b.text.includes('\n')) sizes.push([w, f.height])
     for (let h = f.height; h <= SIZE; h += f.height) sizes.push([Math.max(b.width, 1), h])
     for (let h = f.height; h <= SIZE; h += f.height) sizes.push([SIZE, h])
-  } else if (b.type === 'weather') {
+  } else if (b.type === 'clock') sizes.push(clockSize(b.font))
+  else if (b.type === 'weather') {
     const s = weatherShape(b, WIDEST).sizes
     if ((keep ?? (b.height < s.stacked[1] ? 'inline' : 'stacked')) === 'inline') sizes.push(s.inline, s.stacked, s.three)
     else sizes.push(s.stacked, s.three, s.inline)
