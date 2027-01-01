@@ -36,6 +36,3 @@ idf_component_register(
         layout_parser
     EMBED_FILES "../front/dist/index.html.gz"
 )
-
-# turbo_helper only if the top CMakeLists.txt found it (main.cpp checks with __has_include)
-idf_component_optional_requires(PRIVATE turbo_helper)
