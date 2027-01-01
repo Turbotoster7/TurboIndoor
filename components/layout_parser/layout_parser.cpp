@@ -1,6 +1,8 @@
 #include "layout_parser.hpp"
 #include "cJSON.h"
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -64,27 +66,58 @@ static int b64toInt(char c)
     return -1;
 }
 
-static bool decodeBase64(std::string_view text, std::vector<std::array<uint8_t, 3>>& pixels)
+// Takes the text in pieces, so it can come straight from a file
+class Base64Decoder
 {
-    size_t n = 0;
-    uint32_t buffer = 0;
-    int bitsCollected = 0;
-    for (auto s : text)
-    {
-        if (s == '=' || s == ' ' || s == '\n' || s == '\r') continue;
-        int val = b64toInt(s);
-        if (val < 0) return false;
-        buffer = (buffer << 6) | val;
-        bitsCollected += 6;
-        if (bitsCollected >= 8)
+    public:
+        explicit Base64Decoder(std::vector<std::array<uint8_t, 3>>& pixels) : pixels(pixels) {}
+
+        bool feed(std::string_view text)
         {
-            bitsCollected -= 8;
-            if (n >= pixels.size() * 3) return false;
-            pixels[n / 3][n % 3] = static_cast<uint8_t>(buffer >> bitsCollected);
-            n++;
+            for (auto s : text)
+            {
+                if (s == '=' || s == ' ' || s == '\n' || s == '\r') continue;
+                int val = b64toInt(s);
+                if (val < 0) return false;
+                buffer = (buffer << 6) | val;
+                bitsCollected += 6;
+                if (bitsCollected >= 8)
+                {
+                    bitsCollected -= 8;
+                    if (n >= pixels.size() * 3) return false;
+                    pixels[n / 3][n % 3] = static_cast<uint8_t>(buffer >> bitsCollected);
+                    n++;
+                }
+            }
+            return true;
         }
+        bool complete() const { return n == pixels.size() * 3; }
+
+    private:
+        std::vector<std::array<uint8_t, 3>>& pixels;
+        size_t n = 0;
+        uint32_t buffer = 0;
+        int bitsCollected = 0;
+};
+
+static bool readPixels(FILE* file, long offset, size_t length, Base64Decoder& decoder)
+{
+    if (offset < 0 || std::fseek(file, offset, SEEK_SET) != 0) return false;
+    char part[256];
+    while (length > 0)
+    {
+        const size_t n = std::fread(part, 1, std::min(sizeof(part), length), file);
+        if (n == 0 || !decoder.feed({part, n})) return false;
+        length -= n;
     }
-    return n == pixels.size() * 3;
+    return true;
+}
+
+bool enoughRam(size_t bytes)
+{
+    void* volatile probe = std::malloc(bytes);      // volatile: or the compiler drops the check
+    std::free(probe);
+    return probe != nullptr;
 }
 
 bool parseSystemData(const cJSON* json, DisplayConf& conf){
@@ -134,18 +167,20 @@ bool parseText(const cJSON* json, TextData& box){
 
 }
 
-bool parseImage(const cJSON* json, IconData& box){
+bool parseImage(const cJSON* json, IconData& box, FILE* file){
     IconData temp;
     if(!readBox(json, temp)) return false;
     const cJSON* pixels = cJSON_GetObjectItemCaseSensitive(json, "pixels");
-    if (!cJSON_IsString(pixels)) return false;
-    if (std::strlen(pixels->valuestring) < temp.width * temp.height * 4u) return false;
-    // resize() restarts the board when RAM runs out, so ask malloc first (volatile: or the compiler drops the check)
-    void* volatile probe = std::malloc(temp.width * temp.height * sizeof(temp.pixels[0]));
-    if (probe == nullptr) return false;
-    std::free(probe);
+    const bool inFile = file != nullptr && cJSON_IsArray(pixels) && cJSON_GetArraySize(pixels) == 2;
+    if (!inFile && !cJSON_IsString(pixels)) return false;
+    const int length = inFile ? cJSON_GetArrayItem(pixels, 1)->valueint : static_cast<int>(std::strlen(pixels->valuestring));
+    if (length < temp.width * temp.height * 4) return false;
+    if (!enoughRam(temp.width * temp.height * sizeof(temp.pixels[0]))) return false;
     temp.pixels.resize(temp.width * temp.height);
-    if (!decodeBase64(pixels->valuestring, temp.pixels)) return false;
+    Base64Decoder decoder(temp.pixels);
+    const bool ok = inFile ? readPixels(file, cJSON_GetArrayItem(pixels, 0)->valueint, length, decoder)
+                           : decoder.feed(pixels->valuestring);
+    if (!ok || !decoder.complete()) return false;
 
     box = std::move(temp);
     return true;
