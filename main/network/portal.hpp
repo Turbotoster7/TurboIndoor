@@ -23,10 +23,8 @@ class Portal
         static esp_err_t notFound_handler(httpd_req_t* req, httpd_err_code_t err);
         static void onTimer(void* arg);
         void tryShutdown();
-        std::string getMemoryLayout();
         uint32_t getMaxMemLimit();
         void notifyScreen();
-        bool saveLayout(const char* body);
         bool saveLocation(const std::pair<float, float>& locationData);
         bool saveNetwork(const std::string& ssid, const std::string& password);
 

@@ -4,9 +4,10 @@
 #include "esp_check.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include <algorithm>
 #include <cstring>
-#include <cstdlib>
 #include "esp_littlefs.h"
+#include "layout_parser.hpp"
 
 static const char* TAG = "memory";
 
@@ -45,60 +46,56 @@ esp_err_t MemoryDriver::init()
     return err;
 }
 
-bool MemoryDriver::saveLayoutFS(const char* layout)
-{   
-    size_t len = strlen(layout);
-    if (len == 0 || len > maxLayout) return false;
+bool MemoryDriver::saveLayoutFS(size_t total, const std::function<int(char*, size_t)>& read)
+{
+    if (total == 0 || total > maxLayout) return false;
+    std::lock_guard save(saveMutex);
+    FILE* f = fopen(layoutTmp, "wb");
+    if (f == nullptr) { ESP_LOGE(TAG, "couldnt save the data"); return false;}
     bool ok {true};
-    auto f = fopen(layoutTmp, "w");
-    if (f == NULL) { ESP_LOGE(TAG, "couldnt save the data"); return false;}
-    if (fwrite(layout, 1, len, f) != len) ok = false;
-    if (fclose(f) != 0) ok = false;
-    if (ok && rename(layoutTmp, layoutFile) != 0) ok = false;
-    if (ok)
+    char part[512];
+    for (size_t got = 0; ok && got < total;)
     {
-        ESP_LOGI(TAG, "Saved file!");
-        return true;
+        const int n = read(part, std::min(sizeof(part), total - got));
+        ok = n > 0 && fwrite(part, 1, n, f) == static_cast<size_t>(n);
+        if (ok) got += n;
     }
-    ESP_LOGE(TAG, "STH WENT WRONG");
-    return false;
+    if (fclose(f) != 0) ok = false;
+    if (!ok) { ESP_LOGE(TAG, "STH WENT WRONG"); return false; }
+
+    f = fopen(layoutTmp, "rb");
+    ok = f != nullptr && isLayout(f);
+    if (f != nullptr) fclose(f);
+    if (!ok) { ESP_LOGE(TAG, "This is not a layout, or not enough RAM. The old one stays"); return false; }
+
+    std::lock_guard file(layoutMutex);
+    if (rename(layoutTmp, layoutFile) != 0) { ESP_LOGE(TAG, "Failed to replace the layout"); return false; }
+    ESP_LOGI(TAG, "Saved file!");
+    return true;
 }
 
-std::string MemoryDriver::getLayoutFS()
+bool MemoryDriver::saveLayoutFS(std::string_view layout)
 {
-    auto f = fopen(layoutFile, "rb");
+    return saveLayoutFS(layout.size(), [&layout](char* out, size_t size)
+    {
+        const size_t n = layout.copy(out, size);
+        layout.remove_prefix(n);
+        return static_cast<int>(n);
+    });
+}
+
+bool MemoryDriver::readLayoutFS(const std::function<bool(FILE*)>& use)
+{
+    std::lock_guard file(layoutMutex);
+    FILE* f = fopen(layoutFile, "rb");
     if (f == nullptr)
     {
         ESP_LOGW(TAG, "No layout file yet");
-        return "";
+        return false;
     }
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (size <= 0 || static_cast<size_t>(size) > maxLayout)
-    {
-        ESP_LOGE(TAG, "Wrong layout size: %ld", size);
-        fclose(f);
-        return "";
-    }
-    // std::string restarts the board when RAM runs out, so ask malloc first (volatile: or the compiler drops the check)
-    void* volatile probe = std::malloc(size + 1);
-    if (probe == nullptr)
-    {
-        ESP_LOGE(TAG, "Not enough RAM for the layout: %ld B", size);
-        fclose(f);
-        return "";
-    }
-    std::free(probe);
-    std::string json(size, '\0');
-    size_t got = fread(json.data(), 1, json.size(), f);
+    const bool ok = use(f);
     fclose(f);
-    if (got != json.size())
-    {
-        ESP_LOGE(TAG, "Didnt get all data");
-        return "";
-    }
-    return json;
+    return ok;
 }
 
 bool MemoryDriver::saveWifi(const std::string& ssid, const std::string& password)

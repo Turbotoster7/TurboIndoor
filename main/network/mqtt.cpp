@@ -15,6 +15,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "layout_parser.hpp"
 
 MqttHandler mqtt(wifi);
 
@@ -109,6 +110,12 @@ void MqttHandler::handleData(esp_mqtt_event_handle_t event)
             rxDropping = true;
             return;
         }
+        if (!enoughRam(total + 1))      // resize() would restart the board
+        {
+            ESP_LOGE(TAG, "%s: not enough RAM for %u B, dropping", currentTopic, unsigned(total));
+            rxDropping = true;
+            return;
+        }
         rxBuffer.resize(total);
     }
 
@@ -153,7 +160,7 @@ void MqttHandler::messageComplete(){
     // STEP 2: notify the display task here
     if (std::string_view(currentTopic) == "turboindoor/layout")
     {   
-        if (memory.saveLayoutFS(rxBuffer.c_str()))
+        if (memory.saveLayoutFS(rxBuffer))
         {
             std::string().swap(rxBuffer);  // oddaj RAM, zanim ekran zacznie czytać plik
             screen.layoutChanged();

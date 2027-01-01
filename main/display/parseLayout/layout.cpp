@@ -7,6 +7,9 @@
 #include "display/blocks/blocks.hpp"
 #include "display/display.hpp"
 #include "layout_parser.hpp"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static constexpr const char* parserTag = "[parser]";
 static constexpr const char* littlefsTag = "[littlefs]";
@@ -99,15 +102,17 @@ esp_err_t layout::loadFromFile(const char* path, std::string& json)
     return ESP_OK;
 }
 
-// temporary - docelowo bedzie odczyt z amieci
-bool layout::parseLayout(Layout& out)
+static bool loadLayout(FILE* file, Layout& out)
 {
-    Layout ldisp{};
-    std::string temp = memory.getLayoutFS();
-    const char* layout = temp.c_str();
-    const auto layoutJson = cJSON_Parse(layout);
-    std::string().swap(temp);   // gives the RAM back
+    using layout::TAG;
+    std::string text;
+    if (!readLayoutText(file, text)) {ESP_LOGE(TAG, "Cant read the layout, or not enough RAM"); return false;}
+    const auto layoutJson = cJSON_Parse(text.c_str());
+    std::string().swap(text);   // gives the RAM back
     if (layoutJson == nullptr) {ESP_LOGE(TAG, "No Layout turned"); return false;}
+    const auto blocks = cJSON_GetObjectItemCaseSensitive(layoutJson, "blocks");
+    if (blocks == nullptr || !cJSON_IsArray(blocks)) {ESP_LOGE(TAG, "There are no blocks !"); cJSON_Delete(layoutJson); return false;}
+    out = Layout{};             // the old picture goes first: the new one needs up to 12 KB in one piece
     const auto sysJson = cJSON_GetObjectItemCaseSensitive(layoutJson, "system");
     DisplayConf conf{};
     if (parseSystemData(sysJson, conf))
@@ -116,23 +121,27 @@ bool layout::parseLayout(Layout& out)
         // me to understand that
         display.set_brightness(conf.brightnes);
         // now the blocks
-        ldisp.height = conf.height;
-        ldisp.width  = conf.width;
-        ldisp.name = conf.version;
+        out.height = conf.height;
+        out.width  = conf.width;
+        out.name = conf.version;
     }
     else {ESP_LOGE(TAG, "Error creating sys conf");}
-    const auto blocks = cJSON_GetObjectItemCaseSensitive(layoutJson, "blocks");
-    if (blocks == nullptr || !cJSON_IsArray(blocks)) {ESP_LOGE(TAG, "There are no blocks !"); cJSON_Delete(layoutJson); return false;}
     const cJSON* block = nullptr;
     cJSON_ArrayForEach(block, blocks) {
-        auto box = createBox(block);
+        auto box = createBox(block, file);
         if (box == nullptr) {
             ESP_LOGE(TAG, "One box is damaged, check!");
             continue;
         }
-        ldisp.blocks.push_back(std::move(box));
+        out.blocks.push_back(std::move(box));
     }
     cJSON_Delete(layoutJson);
-    out = std::move(ldisp);
+    ESP_LOGI(TAG, "loaded %u blocks, stack left: %u B, free heap: %u B", unsigned(out.blocks.size()),
+             unsigned(uxTaskGetStackHighWaterMark(nullptr)), unsigned(esp_get_free_heap_size()));
     return true;
+}
+
+bool layout::parseLayout(Layout& out)
+{
+    return memory.readLayoutFS([&out](FILE* file) { return loadLayout(file, out); });
 }

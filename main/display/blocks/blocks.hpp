@@ -95,4 +95,5 @@ class WheatherIcon : public Box
         uint8_t measureid{200};
 };
 
-std::unique_ptr<Box> createBox(const cJSON* json);
+// file = the layout file when json comes from readLayoutText()
+std::unique_ptr<Box> createBox(const cJSON* json, FILE* file = nullptr);

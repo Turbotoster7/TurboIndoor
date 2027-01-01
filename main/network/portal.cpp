@@ -29,11 +29,6 @@ namespace {
 
 Portal portal(wifi);
 
-std::string Portal::getMemoryLayout()
-{
-    return memory.getLayoutFS();
-}
-
 uint32_t Portal::getMaxMemLimit()
 {
     return memory.maxMem();
@@ -43,10 +38,6 @@ void Portal::notifyScreen(){
     screen.layoutChanged();
 }
 
-bool Portal::saveLayout(const char* body)
-{
-    return memory.saveLayoutFS(body);
-}
 bool Portal::saveLocation(const std::pair<float, float>& locationData)
 {
     return memory.saveLoaction(locationData);
@@ -281,29 +272,22 @@ esp_err_t Portal::postLayout_handler(httpd_req_t* req)
     auto* instance = static_cast<Portal*>(req->user_ctx);
     if (instance == nullptr) return ESP_FAIL;
     auto total_len = req->content_len;
-    size_t got {0};
     if (total_len == 0 || total_len > instance->getMaxMemLimit()){
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "wrong size");
         return ESP_FAIL;
     }
-    std::string body(req->content_len, '\0');
-    while (got < body.size())
+    // straight from the network to the file: a big layout does not fit in the RAM
+    const bool saved = memory.saveLayoutFS(total_len, [req](char* out, size_t size)
     {
-        int n = httpd_req_recv(req, body.data() + got, body.size() - got);
-        if (n <= 0) {ESP_LOGE(TAG, "ERR reciving data"); return ESP_FAIL;}
-        got += n;
-    }
-    cJSON* json = cJSON_Parse(body.c_str());
-    bool ok = cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(json, "blocks"));
-    cJSON_Delete(json);
-    if (!ok)
+        int n = httpd_req_recv(req, out, size);
+        for (int i = 0; n == HTTPD_SOCK_ERR_TIMEOUT && i < 2; i++) n = httpd_req_recv(req, out, size);
+        return n;
+    });
+    if (!saved)
     {
-        ESP_LOGE(TAG, "This is not a layout! or empty!");
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not a layout");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "layout not saved");
         return ESP_FAIL;
     }
-    if (!instance->saveLayout(body.c_str())) return httpd_resp_send_500(req);
-    std::string().swap(body);   // body = std::string() would keep the buffer; free it before the screen reads the file
     instance->notifyScreen();
     return httpd_resp_sendstr(req, "ok");
 }
@@ -352,10 +336,19 @@ esp_err_t Portal::getLayout_handler(httpd_req_t* req)
 {
     auto* instance = static_cast<Portal*>(req->user_ctx);
     if (instance == nullptr) return ESP_FAIL;
-    auto str = instance->getMemoryLayout();
-    if (str.empty()) return httpd_resp_send_404(req);
-    httpd_resp_set_type(req, "application/json");
-    return httpd_resp_send(req, str.c_str(), HTTPD_RESP_USE_STRLEN);
+    bool found = false;
+    const bool sent = memory.readLayoutFS([&](FILE* file)
+    {
+        found = true;
+        httpd_resp_set_type(req, "application/json");
+        char part[512];
+        size_t n;
+        while ((n = fread(part, 1, sizeof(part), file)) > 0)
+            if (httpd_resp_send_chunk(req, part, n) != ESP_OK) return false;
+        return httpd_resp_send_chunk(req, nullptr, 0) == ESP_OK;    // empty chunk = end
+    });
+    if (!found) return httpd_resp_send_404(req);
+    return sent ? ESP_OK : ESP_FAIL;
 }
 
 

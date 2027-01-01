@@ -202,7 +202,7 @@ void WheatherIcon::draw(Display& display) const
 }
 
 
-std::unique_ptr<Box> createBox(const cJSON* json)      // json = jeden element z "Boxes"
+std::unique_ptr<Box> createBox(const cJSON* json, FILE* file)      // json = jeden element z "Boxes"
 {
     const cJSON* item = cJSON_GetObjectItemCaseSensitive(json, "type");
     if (!cJSON_IsString(item)) return nullptr;
@@ -223,7 +223,7 @@ std::unique_ptr<Box> createBox(const cJSON* json)      // json = jeden element z
     if (type == "icon")
     {
         IconData data;
-        if (!parseImage(json, data))
+        if (!parseImage(json, data, file))
         {
             ESP_LOGE("blocks", "icon skipped: bad data or not enough RAM");
             return nullptr;
