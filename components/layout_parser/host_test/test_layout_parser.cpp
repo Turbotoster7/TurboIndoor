@@ -556,6 +556,20 @@ static void assertPixel(const IconData& box, size_t index, uint8_t r, uint8_t g,
     TEST_ASSERT_EQUAL_UINT8(b, box.pixels[index][2]);
 }
 
+// ---------- strefa czasowa ----------
+
+static void test_weather_reads_utc_offset()
+{
+    std::array<WeatherData, 1> data{{{"temperature_2m", "C", 0, "current", 0}}};
+    std::optional<int> offset;
+    TEST_ASSERT_TRUE(parseWeather(R"({"current":{"temperature_2m":5}})", data, &offset));
+    TEST_ASSERT_FALSE(offset.has_value());
+    TEST_ASSERT_TRUE(parseWeather(R"({"utc_offset_seconds":-3600,"current":{"temperature_2m":5}})", data, &offset));
+    TEST_ASSERT_EQUAL_INT(-3600, offset.value_or(0));
+    TEST_ASSERT_FALSE(parseWeather(R"({"error":true})", data, &offset));
+    TEST_ASSERT_EQUAL_INT(-3600, offset.value_or(0));      // a wrong reply does not lose the time zone
+}
+
 // AAAA = czarny, /wAA = czerwony, AP8A = zielony, AAD/ = niebieski, //// = bialy
 static void test_image_reads_all_fields()
 {
@@ -940,6 +954,7 @@ int main()
     RUN_TEST(test_image_rejects_wrong_length);
     RUN_TEST(test_image_rejects_wrong_character);
     RUN_TEST(test_image_rejects_missing_or_wrong_pixels);
+    RUN_TEST(test_weather_reads_utc_offset);
     RUN_TEST(test_image_keeps_old_data_on_error);
 
     RUN_TEST(test_weather_reads_real_reply);

@@ -166,7 +166,7 @@ static void readSection(const cJSON* json, const char* section, std::span<Weathe
 }
 
 // Open-Meteo /v1/forecast. Without "current" it is not a weather reply: returns false, data stays as it was
-bool parseWeather(const char* text, std::span<WeatherData> data)
+bool parseWeather(const char* text, std::span<WeatherData> data, std::optional<int>* utcOffset)
 {
     cJSON* json = cJSON_Parse(text);
     const bool ok = cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(json, "current"));
@@ -174,6 +174,8 @@ bool parseWeather(const char* text, std::span<WeatherData> data)
     {
         readSection(json, "current", data);
         readSection(json, "daily", data);
+        const cJSON* offset = cJSON_GetObjectItemCaseSensitive(json, "utc_offset_seconds");
+        if (utcOffset != nullptr && cJSON_IsNumber(offset)) *utcOffset = offset->valueint;
     }
     cJSON_Delete(json);
     return ok;

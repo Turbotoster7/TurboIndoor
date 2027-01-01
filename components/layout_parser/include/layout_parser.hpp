@@ -71,6 +71,6 @@ bool parseSeparator(const cJSON* json, SeparatorData& box);
 bool parseSystemData(const cJSON* json, DisplayConf& conf);
 bool parseText(const cJSON*, TextData& box);
 bool parseImage(const cJSON*, IconData& box);
-bool parseWeather(const char* text, std::span<WeatherData> data);
+bool parseWeather(const char* text, std::span<WeatherData> data, std::optional<int>* utcOffset = nullptr);
 bool parseWeatherBox(const cJSON* json, WeatherBoxData& box);
 bool parseWeatherIconBox(const cJSON* json, WeatherIconData& box);

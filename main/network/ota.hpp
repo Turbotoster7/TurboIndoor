@@ -22,10 +22,12 @@ class OtaUpdate{
         WifiDriver& wifiDriver;
         esp_http_client_config_t config;
         TaskHandle_t taskHanlder = nullptr;
+        TaskHandle_t starter = nullptr;     // app_main, waits in init() for the install
+        bool installFirst = false;          // the last run found a new version
 
     public:
         OtaUpdate(WifiDriver& wifi);
-        esp_err_t init();       // starts the task
+        esp_err_t init();
         bool checkNow();        // wakes the task, does not wait for the result
 };
 extern OtaUpdate ota;
