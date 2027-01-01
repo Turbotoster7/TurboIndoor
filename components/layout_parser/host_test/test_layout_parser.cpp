@@ -570,6 +570,79 @@ static void test_weather_reads_utc_offset()
     TEST_ASSERT_EQUAL_INT(-3600, offset.value_or(0));      // a wrong reply does not lose the time zone
 }
 
+// ---------- uklad z pliku ----------
+
+static FILE* layoutFile(const std::string& text)
+{
+    FILE* file = std::tmpfile();
+    TEST_ASSERT_NOT_NULL(file);
+    std::fwrite(text.data(), 1, text.size(), file);
+    return file;
+}
+
+// Caly uklad przez plik: pierwszy blok to obrazek
+static bool imageFromFile(const std::string& block, IconData& box, std::string& text)
+{
+    FILE* file = layoutFile(R"({"blocks":[)" + block + "]}");
+    bool ok = isLayout(file) && readLayoutText(file, text);
+    cJSON* json = cJSON_Parse(text.c_str());
+    ok = ok && parseImage(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(json, "blocks"), 0), box, file);
+    cJSON_Delete(json);
+    std::fclose(file);
+    return ok;
+}
+
+static void test_file_image_same_as_from_text()
+{
+    for (int side : {1, 2, 13, 48, 62, 64})
+    {
+        const char* colors[] = {"/wAA", "AP8A", "AAD/", "////", "ECAw"};
+        std::string pixels;
+        for (int i = 0; i < side * side; i++) pixels += colors[(i * 7 + i / side) % 5];
+        IconData expected, box;
+        std::string text;
+        TEST_ASSERT_TRUE(parseImageText(imageJson(side, side, pixels), expected));
+        TEST_ASSERT_TRUE(imageFromFile(imageJson(side, side, pixels), box, text));
+        TEST_ASSERT_TRUE(expected.pixels == box.pixels);
+        TEST_ASSERT_LESS_THAN(120, text.size());        // the picture is not in the text
+    }
+}
+
+static void test_file_text_without_pictures_is_unchanged()
+{
+    const std::string json = R"({"blocks":[{"text":"\"pixels\":\"AAAA\"","a":"pixels","b":"x\\"},{"pixels2":"AAAA","pixel":"BBBB"}]})";
+    FILE* file = layoutFile(json);
+    std::string text;
+    TEST_ASSERT_TRUE(readLayoutText(file, text));
+    std::fclose(file);
+    TEST_ASSERT_EQUAL_STRING(json.c_str(), text.c_str());
+}
+
+static void test_file_image_spaces_and_order()
+{
+    IconData box;
+    std::string text;
+    TEST_ASSERT_TRUE(imageFromFile(R"({ "pixels" : "/wAAAP8A" , "height":1, "width":2,"y":0,"x":0,"id":"img"})", box, text));
+    TEST_ASSERT_EQUAL_size_t(2, box.pixels.size());
+}
+
+static void test_file_rejects_wrong_data()
+{
+    IconData box;
+    std::string text;
+    TEST_ASSERT_FALSE(imageFromFile(imageJson(2, 1, "/wAA"), box, text));
+    TEST_ASSERT_FALSE(imageFromFile(imageJson(2, 1, "/wAA//#/"), box, text));
+    TEST_ASSERT_FALSE(imageFromFile(imageJson(2, 1, ""), box, text));
+    TEST_ASSERT_FALSE(imageFromFile(R"({"id":"i","x":0,"y":0,"width":1,"height":1,"pixels":[-5,4]})", box, text));
+    TEST_ASSERT_FALSE(imageFromFile(R"({"id":"i","x":0,"y":0,"width":1,"height":1,"pixels":[99999,2000000000]})", box, text));
+    for (const char* wrong : {"", "{}", "hello", R"({"blocks":5})", R"({"blocks":[{"pixels":"AAAA)", R"({"blocks":[)"})
+    {
+        FILE* file = layoutFile(wrong);
+        TEST_ASSERT_FALSE(isLayout(file));
+        std::fclose(file);
+    }
+}
+
 // AAAA = czarny, /wAA = czerwony, AP8A = zielony, AAD/ = niebieski, //// = bialy
 static void test_image_reads_all_fields()
 {
@@ -955,6 +1028,10 @@ int main()
     RUN_TEST(test_image_rejects_wrong_character);
     RUN_TEST(test_image_rejects_missing_or_wrong_pixels);
     RUN_TEST(test_weather_reads_utc_offset);
+    RUN_TEST(test_file_image_same_as_from_text);
+    RUN_TEST(test_file_text_without_pictures_is_unchanged);
+    RUN_TEST(test_file_image_spaces_and_order);
+    RUN_TEST(test_file_rejects_wrong_data);
     RUN_TEST(test_image_keeps_old_data_on_error);
 
     RUN_TEST(test_weather_reads_real_reply);
