@@ -12,6 +12,7 @@ class Screen
         static constexpr const char* TAG = "[SCREEN]";
         static void taskWrapper(void* pvParameters);
         void loop();                                  // task: rysuje w kółko
+        TaskHandle_t starter = nullptr;     // app_main, waits in init() for the first layout
         TaskHandle_t taskHandler = nullptr;
         Display& display;                             // pożyczony, żyje osobno
         Layout layout{};                              // własny, tu mieszkają bloki

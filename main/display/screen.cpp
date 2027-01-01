@@ -37,7 +37,7 @@ void Screen::taskWrapper(void* pvParameters)
 esp_err_t Screen::init()
 {
     starter = xTaskGetCurrentTaskHandle();
-    BaseType_t base = xTaskCreatePinnedToCore(taskWrapper, "DisplayData", 4096, this, 5, &taskHandler, 1);
+    BaseType_t base = xTaskCreatePinnedToCore(taskWrapper, "DisplayData", 5120, this, 5, &taskHandler, 1);
     ESP_RETURN_ON_FALSE(base == pdPASS, ESP_ERR_NO_MEM, TAG, "task not created");
     if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5000)) == 0)
     {
