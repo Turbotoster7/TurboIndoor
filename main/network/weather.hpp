@@ -9,6 +9,8 @@
 #include <esp_http_client.h>
 #include "esp_crt_bundle.h"
 #include <mutex>
+#include <ctime>
+ #include <optional>
 /**
  * This class may not be used yet. It is intended to provide weather data for
  * the display app, including information such as the UV index from the
@@ -19,6 +21,7 @@ class WeatherConnector{
         explicit WeatherConnector(WifiDriver& driver);
         std::optional<WeatherData>  getData(uint8_t id);
         esp_err_t init();       // starts the task
+        std::string fetchTime();
 
     private:
         std::mutex dataMutex;
@@ -61,7 +64,9 @@ class WeatherConnector{
         std::pair<float, float> getLocationData();
         esp_http_client_config_t createConfig(const char* url);
         bool fetchWeather();
-        // --- data ---
+        
+        std::optional<int> utcOffset;
+                // --- data ---
         WifiDriver& wifiDriver;
         // Unused for now, but it may be useful later.
         TaskHandle_t taskHanlder = nullptr;

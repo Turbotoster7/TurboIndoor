@@ -44,6 +44,19 @@ esp_http_client_config_t WeatherConnector::createConfig(const char* url)
     return config;
 }
 
+std::string WeatherConnector::fetchTime()
+{
+    time_t now = time(nullptr);
+    std::lock_guard lock(dataMutex);
+    if (now < 1700000000 || !utcOffset) return "--:--";   // no SNTP or weather reply yet
+    const time_t local = now + *utcOffset;
+    tm t{};
+    gmtime_r(&local, &t);
+    char text[6];
+    strftime(text, sizeof(text), "%H:%M", &t);
+    return text;
+}
+
 bool WeatherConnector::fetchWeather()
 {
     auto url = buildURL();
@@ -103,9 +116,9 @@ void WeatherConnector::getWeather()
         {
             std::lock_guard lock(dataMutex);
             ESP_LOGI(TAG, "stack left: %u B", unsigned(uxTaskGetStackHighWaterMark(nullptr)));
-            if (!parseWeather(lastData.data(), data)) ESP_LOGW(TAG, "bad JSON");
-            
+            if (!parseWeather(lastData.data(), data, &utcOffset)) ESP_LOGW(TAG, "bad JSON");
         }
+        ESP_LOGI(TAG, "time: %s", fetchTime().c_str());     // outside the lock: fetchTime() takes it too
         for (const auto& m : data)
             ESP_LOGI(TAG, "%s %s: %.1f %s%s", m.status, m.key, m.value, m.unit, m.valid ? "" : " (brak)");
         vTaskDelay(pdMS_TO_TICKS(fetchIntervalMS));

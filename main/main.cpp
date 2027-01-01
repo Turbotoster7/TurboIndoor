@@ -12,6 +12,7 @@
 #include "./display/screen.hpp"
 #include "esp_app_desc.h"
 #include "./network/ota.hpp"
+#include "esp_netif_sntp.h"
 
 static constexpr uint8_t kPanelsx = 1;
 static constexpr uint8_t kPanelsy = 1;
@@ -30,13 +31,16 @@ extern "C" void app_main(void)
     std::string ssid = memory.getWifiSSID();
     std::string password = memory.getWifiPassword();
     wifi.connect(ssid, password);
+    // before the rest: a pending update needs the free RAM
+    ESP_ERROR_CHECK_WITHOUT_ABORT(ota.init());
+    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_netif_sntp_init(&sntp));
+    display.init(50, kPanelsx, kPanelsy);
+    screen.init();      // waits for the layout: a big picture needs ~34 KB, so it goes before the TLS connection
     ESP_ERROR_CHECK_WITHOUT_ABORT(portal.init());
     if (mqtt.init() == ESP_OK)
     {
         mqtt.start();
     }
-    display.init(50, kPanelsx, kPanelsy);     // 50 %: the panel runs from a 5 V 3 A supply
-    screen.init();
     ESP_ERROR_CHECK_WITHOUT_ABORT(weather.init());
-    ESP_ERROR_CHECK_WITHOUT_ABORT(ota.init());
 }

@@ -8,6 +8,11 @@
 #include <cstring>
 #include "esp_https_ota.h"
 #include "esp_system.h"
+#include "esp_attr.h"
+
+// Survives esp_restart(). After power-on it holds random data, so it is a magic number and not a bool
+static constexpr uint32_t kPending = 0x0FAD0A7E;
+RTC_NOINIT_ATTR static uint32_t updateFlag;
 
 OtaUpdate::OtaUpdate(WifiDriver& wifi) : wifiDriver(wifi) {};
 OtaUpdate ota(wifi);
@@ -66,10 +71,20 @@ void OtaUpdate::install()
 
 void OtaUpdate::update()
 {
+    if (installFirst)
+    {
+        install();                  // success restarts the board
+        xTaskNotifyGive(starter);   // failed: let app_main start the rest
+    }
     while (true)
     {
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(waitPeriod));    // checkNow() ends the wait earlier
-        if (wifiDriver.testConnection() && checkUpdate()) install();
+        if (wifiDriver.testConnection() && checkUpdate())
+        {
+            ESP_LOGI(TAG, "restarting to install it");
+            updateFlag = kPending;
+            esp_restart();
+        }
     }
 }
 
@@ -92,8 +107,12 @@ esp_err_t OtaUpdate::init()
     config.password = otaPass;
     config.auth_type = HTTP_AUTH_TYPE_BASIC;
 
+    installFirst = updateFlag == kPending && wifiDriver.testConnection();
+    updateFlag = 0;     // one try: a failed download must not repeat at every start
+    starter = xTaskGetCurrentTaskHandle();
     auto base = xTaskCreatePinnedToCore(TaskWrapper, "AutoUpdate", 8192, this, 5, &taskHanlder, 1);
     ESP_RETURN_ON_FALSE(base == pdPASS, ESP_ERR_NO_MEM, TAG, "task not created");
+    if (installFirst) ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     return ESP_OK;
 }
 
