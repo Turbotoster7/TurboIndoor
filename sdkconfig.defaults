@@ -1,19 +1,8 @@
 # ESP32 DevKit (esp32dev): 4 MB flash, 240 MHz like the Arduino core
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
-
-# Console at 500000: the telemetry for TurboESP32Helper costs a few % CPU instead of ~19 % at 115200.
-# Not 921600: the esp_console REPL (initConsole) clocks the UART from the 1 MHz REF_TICK,
-# which can only make 1 MHz / n exactly; 921600 comes out garbled. Choose 500000 in the
-# helper app and in other serial monitors too.
-CONFIG_ESP_CONSOLE_UART_CUSTOM=y
-CONFIG_ESP_CONSOLE_UART_BAUDRATE=500000
-
-# For TurboESP32Helper: task list, CPU load, core timeline and packet counters
-CONFIG_FREERTOS_USE_TRACE_FACILITY=y
-CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
-CONFIG_FREERTOS_VTASKLIST_INCLUDE_COREID=y
-CONFIG_LWIP_STATS=y
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
 
 # Custom table: 2x 1.5 MB OTA slots + 896 KB LittleFS storage for layouts (see partitions.csv)
 CONFIG_PARTITION_TABLE_CUSTOM=y
@@ -34,3 +23,5 @@ CONFIG_HUB75_BIT_DEPTH_7=y
 CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
 #DNS
 CONFIG_LWIP_HOOK_NETCONN_EXT_RESOLVE_CUSTOM=y
+# OTA: the folder on the server asks for a password
+CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH=y
